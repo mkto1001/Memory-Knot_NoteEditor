@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ノーツエディタ</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --bg:#eef1f6; --panel:#ffffff; --bar:#fbfcfe; --border:#dbe2ee; --border2:#c9d2e0; --text:#1c2333; --muted:#52607a; --hover:#f2f6ff; --chip-sel:#e8effe; --infoline-bg:#e6eaf3; --infoline-text:#33405c; --wrap-bg:#f4f6fb; --row-border:#e3e8f2; --kbd-bg:#eef1f6; }
+  body.dark { --bg:#0d1117; --panel:#161b24; --bar:#12161e; --border:#2a3242; --border2:#39445a; --text:#e6eaf2; --muted:#93a1ba; --hover:#1e2635; --chip-sel:#1e2a44; --infoline-bg:#1b2230; --infoline-text:#c3cee0; --wrap-bg:#11151d; --row-border:#232b3a; --kbd-bg:#1b2230; }
+  html, body { margin:0; padding:0; font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif; background:var(--bg); color:var(--text); font-size:13px; }
+  button { font: inherit; cursor: pointer; background:var(--panel); color:var(--text); border:1px solid var(--border2); border-radius:6px; padding:4px 9px; line-height:1.25; }
+  button:hover { background:var(--hover); }
+  button.active { background:#2563eb; border-color:#2563eb; color:#fff; }
+  button.primary { background:#2563eb; border-color:#2563eb; color:#fff; font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  input[type="text"], input[type="number"], select { font: inherit; padding:4px 6px; border:1px solid var(--border2); border-radius:6px; background:var(--panel); color:var(--text); min-width:0; }
+  input[type="color"] { width:44px; height:28px; padding:1px; border:1px solid var(--border2); border-radius:6px; background:var(--panel); }
+  label { font-size:11px; color:var(--muted); display:block; margin-bottom:2px; }
+  .row { display:flex; align-items:center; gap:6px; }
+  .topbar { display:flex; align-items:center; gap:6px; padding:6px 8px; background:var(--bar); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .topbar .spacer { flex:1; }
+  .time-disp { font-variant-numeric: tabular-nums; font-weight:700; font-size:15px; min-width:74px; text-align:center; }
+  .toolbar2 { display:flex; align-items:center; gap:6px; padding:5px 8px; background:var(--bar); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .typebar { display:flex; align-items:center; gap:6px; padding:5px 8px; background:var(--bar); border-bottom:1px solid var(--border); flex-wrap:wrap; }
+  .type-chip { display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--border2); background:var(--panel); color:var(--text); border-radius:7px; padding:4px 10px; font-weight:600; }
+  .type-chip.sel { border-color:#2563eb; background:var(--chip-sel); }
+  .type-chip .sw { width:12px; height:12px; display:inline-block; }
+  .info-line { padding:3px 10px; font-size:11.5px; color:var(--infoline-text); background:var(--infoline-bg); border-bottom:1px solid var(--border); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #canvasWrap { overflow-y:auto; overflow-x:hidden; background:var(--wrap-bg); }
+  #editorCanvas { display:block; cursor:crosshair; }
+  .hscroll { display:flex; align-items:center; gap:8px; padding:4px 10px; background:var(--bar); border-top:1px solid var(--border); }
+  .hscroll input[type="range"] { flex:1; }
+  .panels { display:grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap:10px; padding:10px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:10px 12px; min-height:118px; }
+  .card h3 { margin:0 0 8px; font-size:12px; color:var(--muted); font-weight:600; }
+  .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .mt6 { margin-top:6px; } .mt8 { margin-top:8px; }
+  .small { font-size:11.5px; color:var(--muted); }
+  .bpm-row { display:flex; align-items:center; gap:6px; padding:3px 0; border-bottom:1px dashed var(--row-border); }
+  .bpm-row input { width:76px; }
+  .sel-info { font-variant-numeric: tabular-nums; }
+  #toast { position:fixed; left:14px; bottom:14px; max-width:520px; background:#1c2333; color:#fff; padding:9px 13px; border-radius:8px; font-size:12.5px; opacity:0; pointer-events:none; transition:opacity .18s; z-index:60; white-space:pre-line; }
+  #toast.show { opacity:.94; }
+  #toast.warn { background:#8a5a00; }
+  #toast.err { background:#9c1c1c; }
+  .modal-bg { position:fixed; inset:0; background:rgba(20,26,40,.45); display:none; align-items:center; justify-content:center; z-index:50; }
+  .modal-bg.open { display:flex; }
+  .modal { background:var(--panel); color:var(--text); border-radius:12px; padding:18px 22px; max-width:640px; width:92vw; max-height:84vh; overflow:auto; }
+  .modal h2 { margin:0 0 10px; font-size:16px; }
+  .modal table { border-collapse:collapse; width:100%; }
+  .modal td { padding:3px 8px; border-bottom:1px solid var(--row-border); }
+  .modal td:first-child { font-family: Consolas, monospace; white-space:nowrap; color:#2563eb; width:180px; }
+  kbd { background:var(--kbd-bg); border:1px solid var(--border2); border-bottom-width:2px; border-radius:4px; padding:0 4px; font-family:Consolas, monospace; font-size:11px; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button id="btnOpenJson" title="譜面JSONを開く">📁 開く</button>
+  <button id="btnSaveJson" title="譜面JSONを保存 (Ctrl+S)">💾 保存</button>
+  <button id="btnNew" title="新規譜面">📄 新規</button>
+  <button id="btnOpenAudio" title="音声ファイル (.wav / .mp3) を開く">🎵 音声</button>
+  <button id="btnPlay" class="primary" title="再生 / 停止 (Space)">▶</button>
+  <div class="time-disp" id="timeDisp">0:00.000</div>
+  <button id="btnClap" class="active" title="クラップ音 ON/OFF (C)">👏 クラップ</button>
+  <span class="small" id="audioName">音声未読み込み</span>
+  <div class="spacer"></div>
+  <button id="btnUndo" title="戻す (Ctrl+Z)">↩</button>
+  <button id="btnRedo" title="やり直し (Ctrl+Y)">↪</button>
+  <button id="btnResetView" title="再生位置と表示を先頭へ">⟲</button>
+  <button id="btnHelp" title="ショートカット一覧">☰</button>
+  <button id="btnTheme" title="ダークモード切替">🌙</button>
+</div>
+
+<div class="toolbar2">
+  <button id="modePlace" class="active" title="配置モード (P)">⊕ 配置</button>
+  <button id="modeMove" title="移動モード (M)">✥ 移動</button>
+  <button id="modeDelete" title="削除モード (D)">🗑 削除</button>
+  <button id="modeRange" title="範囲選択モード (R)">▭ 範囲</button>
+  <button id="btnDeleteSel" title="選択を削除 (Delete)">選択を削除</button>
+  <div class="spacer" style="flex:1"></div>
+  <label style="margin:0">LPB</label>
+  <input type="number" id="inLpb" value="4" min="1" max="64" step="1" style="width:64px">
+  <button id="btnZoomOut" title="縮小 (↓)">🔍−</button>
+  <button id="btnZoomIn" title="拡大 (↑)">🔍＋</button>
+</div>
+
+<div class="typebar" id="typeBar"></div>
+
+<div class="info-line" id="infoLine">読み込み中…</div>
+
+<div id="canvasWrap"><canvas id="editorCanvas"></canvas></div>
+<div class="hscroll">
+  <span class="small">◀</span>
+  <input type="range" id="hScroll" min="0" max="1000" value="0">
+  <span class="small">▶</span>
+  <span class="small" id="playPosInfo"></span>
+</div>
+
+<div class="panels">
+  <div class="card">
+    <h3>譜面設定</h3>
+    <div class="grid3">
+      <div><label>初期BPM</label><input type="number" id="inBpm" step="0.01" min="1" style="width:100%"></div>
+      <div><label>レーン数 (maxBlock)</label><input type="number" id="inMaxBlock" step="1" min="1" max="32" style="width:100%"></div>
+      <div><label>オフセット (sample)</label><input type="number" id="inOffset" step="1" style="width:100%"></div>
+    </div>
+    <div class="grid3 mt6">
+      <div><label>offset換算レート (Hz)</label><input type="number" id="inOffsetRate" step="1" min="1" style="width:100%"></div>
+      <div><label>クラップ音量</label><input type="range" id="inClapVol" min="0" max="100" value="70" style="width:100%"></div>
+      <div><label>UI</label>
+        <label style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--text)"><input type="checkbox" id="chkWideOverlay" checked> block4を重ね表示</label>
+        <label style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--text)"><input type="checkbox" id="chkFollow" checked> 再生に追従</label>
+      </div>
+    </div>
+    <div class="grid3 mt6">
+      <div><label>拍子（小節線の基準）</label>
+        <div class="row"><input type="number" id="inTsNum" step="1" min="1" max="64" style="width:56px"><span>/</span>
+        <select id="inTsDen" style="width:64px"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option><option value="16">16</option></select></div>
+      </div>
+      <div><label>1小節の長さ</label><div class="small" id="tsInfo" style="padding-top:5px"></div></div>
+      <div></div>
+    </div>
+    <div class="small mt6" id="offsetInfo"></div>
+    <div class="small" id="audioInfo"></div>
+  </div>
+
+  <div class="card">
+    <h3>曲・譜面情報</h3>
+    <div class="grid2">
+      <div><label>name</label><input type="text" id="inName" style="width:100%"></div>
+      <div><label>songId</label><input type="text" id="inSongId" style="width:100%"></div>
+      <div><label>difficulty</label>
+        <select id="inDifficulty" style="width:100%">
+          <option value="trace">trace</option>
+          <option value="tangle">tangle</option>
+          <option value="knot">knot</option>
+          <option value="intrusion">intrusion</option>
+        </select></div>
+      <div><label>level</label><input type="number" id="inLevel" step="1" min="0" style="width:100%"></div>
+      <div><label>charter</label><input type="text" id="inCharter" style="width:100%"></div>
+      <div><label>保存ファイル名</label><div class="small" id="fileNameInfo" style="padding-top:5px">（新規）</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>選択中のノーツ種を編集</h3>
+    <div class="row">
+      <input type="text" id="typeName" style="flex:1" placeholder="種の名前">
+      <input type="color" id="typeColor" value="#f43f5e">
+      <select id="typeShape">
+        <option value="circle">● 丸</option>
+        <option value="diamond">◆ ダイヤ</option>
+        <option value="bar">▮ バー</option>
+        <option value="triangle">▲ 三角</option>
+      </select>
+    </div>
+    <div class="row mt6">
+      <label style="display:flex;gap:5px;align-items:center;font-size:12px;color:var(--text);margin:0"><input type="checkbox" id="typeLong"> ロング（連続）</label>
+      <span class="small" id="typeIdInfo"></span>
+      <div style="flex:1"></div>
+      <button id="btnDeleteType">この種類を削除</button>
+    </div>
+    <div class="small mt8 sel-info" id="selNoteInfo">ノーツ未選択</div>
+    <div class="row mt6"><button id="btnDeleteSel2">選択ノーツを削除</button></div>
+    <div class="row mt6">
+      <label>ノーツ速度（倍率） <input type="number" id="inNoteSpeed" value="1" min="0.25" max="4" step="0.05" style="width:80px"></label>
+      <button id="btnApplySpeed">選択ノーツに適用</button>
+    </div>
+    <div class="row mt6">
+      <label>新規ノーツの倍率 <input type="number" id="inNewNoteSpeed" value="1" min="0.25" max="4" step="0.05" style="width:80px"></label>
+      <span class="small">プレイヤー設定の NoteSpeed に対する相対倍率。1.0 以外のノーツには ×倍率 バッジが付きます</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>再生位置の移動</h3>
+    <div class="row">
+      <button id="btnBackBeat">⏮ 1拍</button>
+      <button id="btnBackGrid">◀ 1目盛</button>
+      <button id="btnFwdGrid">1目盛 ▶</button>
+      <button id="btnFwdBeat">1拍 ⏭</button>
+    </div>
+    <div class="small mt8">ルーラー（上部の小節番号の帯）をクリックすると、その位置へ再生位置を移動します。</div>
+    <div class="small mt6">ホイール：時間スクロール ／ Ctrl+ホイール：拡大・縮小</div>
+  </div>
+
+  <div class="card">
+    <h3>曲の途中でBPMを変更</h3>
+    <div class="row">
+      <button id="btnAddBpm">♩ 赤線の位置に追加</button>
+      <button id="btnDelBpmHere">♩ この区間の変更を削除</button>
+    </div>
+    <div class="small mt6">追加したあと、下のリストでBPM値を変えます。タイミングはノーツと同じ LPB/num 形式で <b>bpm_change</b> に保存します。</div>
+    <div id="bpmList" class="mt6"></div>
+  </div>
+
+  <div class="card">
+    <h3>曲の途中でノーツ速度を変更（ソフラン）</h3>
+    <div class="row">
+      <button id="btnAddSpeed">⚡ 赤線の位置に追加</button>
+      <button id="btnDelSpeedHere">⚡ この区間の変更を削除</button>
+    </div>
+    <div class="small mt6">そのタイミングの瞬間から、流れているノーツ全体のベース速度が倍率で変わります。ノーツ固有の倍率とは掛け算で合成されます（実効 ＝ ベース × 固有）。0拍目に追加すれば曲頭から適用されます。タイミングは <b>speed_change</b> に保存します。</div>
+    <div id="speedList" class="mt6"></div>
+  </div>
+
+  <div class="card">
+    <h3>編集モードの説明</h3>
+    <div class="small" id="modeDesc">レーンをタップしてノーツを置きます。選んだ種類が「ロング」なら続けてタップして連結し、2点目で確定します（Escでキャンセル）。</div>
+    <div class="row mt8"><button id="btnHelp2">⌨ ショートカット一覧</button></div>
+    <div class="small mt6" id="warnInfo"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div class="modal-bg" id="helpModal">
+  <div class="modal">
+    <h2>ショートカット一覧</h2>
+    <table>
+      <tr><td>Space</td><td>再生 / 停止</td></tr>
+      <tr><td>← →</td><td>1目盛移動（目盛りにスナップ／Ctrlで1拍／Shift長押しで滑らかに移動）</td></tr>
+      <tr><td>↑ ↓</td><td>拡大 / 縮小（Ctrl+ホイールも可）</td></tr>
+      <tr><td>1 〜 9</td><td>ノーツ種を選ぶ</td></tr>
+      <tr><td>P / M / D / R</td><td>配置 / 移動 / 削除 / 範囲選択</td></tr>
+      <tr><td>C</td><td>クラップ音 ON / OFF</td></tr>
+      <tr><td>Delete</td><td>選択を削除</td></tr>
+      <tr><td>Ctrl+Z / Ctrl+Y</td><td>戻す / やり直し</td></tr>
+      <tr><td>Ctrl+A</td><td>全選択</td></tr>
+      <tr><td>Ctrl+S</td><td>譜面JSONを保存</td></tr>
+      <tr><td>右クリック</td><td>その位置のノーツを削除</td></tr>
+      <tr><td>Ctrl+ドラッグ</td><td>範囲選択</td></tr>
+      <tr><td>Esc</td><td>ロング入力をキャンセル・メニューを閉じる・選択解除</td></tr>
+      <tr><td>盤面ドラッグ</td><td>（移動・範囲選択モード以外）時間を移動</td></tr>
+    </table>
+    <div class="row mt8"><button id="btnCloseHelp" class="primary">閉じる</button></div>
+  </div>
+</div>
+
+<input type="file" id="fileJson" accept=".json,application/json" style="display:none">
+<input type="file" id="fileAudio" accept=".wav,.mp3,audio/*" style="display:none">
+
+<script>
+"use strict";
+/* ================= Fraction (拍位置を有理数で厳密に扱う) ================= */
+function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ const t=a%b; a=b; b=t; } return a||1; }
+function lcm(a,b){ return a/gcd(a,b)*b; }
+function F(n,d){ if(d===undefined) d=1; if(d<0){ n=-n; d=-d; } const g=gcd(n,d); return { n:n/g, d:d/g }; }
+function fFromNumLpb(num,lpb){ return F(num,lpb); }
+function fFloat(f){ return f.n/f.d; }
+function fCmp(a,b){ const x=a.n*b.d, y=b.n*a.d; return x<y?-1:(x>y?1:0); }
+function fEq(a,b){ return a.n===b.n && a.d===b.d; }
+function fAdd(a,b){ return F(a.n*b.d + b.n*a.d, a.d*b.d); }
+function fSub(a,b){ return F(a.n*b.d - b.n*a.d, a.d*b.d); }
+function fSnapBeat(beatFloat, lpb){ return F(Math.round(beatFloat*lpb), lpb); }
+/* その拍を表せるLPB/numを返す。候補LPBで割り切れなければ分母のlcmまで拡張する */
+function toNumLpb(frac, preferredLpb){
+  if(frac.n % 1 !== 0) frac = F(Math.round(frac.n), frac.d);
+  if(preferredLpb && (frac.n * preferredLpb) % frac.d === 0){
+    return { LPB: preferredLpb, num: frac.n * preferredLpb / frac.d };
+  }
+  let L = frac.d;
+  if(preferredLpb) L = lcm(L, preferredLpb);
+  return { LPB: L, num: frac.n * L / frac.d };
+}
+
+/* ================= 状態 ================= */
+const WIDE_BLOCK = 4;              // 横長ノーツのblock（固定）
+function measureBeats(){           // 1小節の長さ（四分音符拍）。拍子設定から算出（7/8 → 3.5）
+  const n = parseInt(S.meta.tsNum,10) || 4, d = parseInt(S.meta.tsDen,10) || 4;
+  return n * 4 / d;
+}
+const DEFAULT_TYPES = [
+  { type:1, name:"通常", color:"#f43f5e", shape:"circle",  long:false },
+  { type:2, name:"ロング", color:"#3b82f6", shape:"diamond", long:true  }
+];
+let nextId = 1;
+function mkNote(o){ o.id = nextId++; return o; }
+
+let S = null;
+function newState(){
+  return {
+    meta: { name:"New Song", songId:"new_song", difficulty:"trace", level:1, charter:"", maxBlock:5, BPM:120, offset:0, tsNum:4, tsDen:4 },
+    notes: [],            // {id, beat:F, block, type, endBeat:F|null, orig:{LPB,num,endLPB,endNum}|null}
+    bpmChanges: [],       // {beat:F, bpm:number, orig:{LPB,num}|null}
+    speedChanges: [],     // {beat:F, speed:number, orig:{LPB,num}|null}
+    types: JSON.parse(JSON.stringify(DEFAULT_TYPES)),
+    fileName: null,
+    selectedType: 1,
+    newNoteSpeed: 1,
+    dark: false,
+    selected: new Set(),
+    pendingLong: null,    // {beat:F, block}
+    mode: "place",
+    lpb: 4,
+    pxPerBeat: 90,
+    scrollBeat: 0,
+    playBeat: 0,          // float
+    clapOn: true,
+    wideOverlay: true,
+    follow: true,
+    offsetRate: 44100,
+    audio: null,          // {name, buffer, duration, fileRate, fileSamples}
+    dirty: false
+  };
+}
+S = newState();
+
+function typeDef(t){ return S.types.find(x=>x.type===t) || null; }
+function isLongType(t){ const d=typeDef(t); return !!(d && d.long); }
+function sortedNotes(){ return [...S.notes].sort((a,b)=> fCmp(a.beat,b.beat) || (a.block-b.block) || (a.type-b.type)); }
+function sortedChanges(){ return [...S.bpmChanges].sort((a,b)=> fCmp(a.beat,b.beat)); }
+function sortedSpeedChanges(){ return [...S.speedChanges].sort((a,b)=> fCmp(a.beat,b.beat)); }
+function speedAtBeat(beat){
+  let m = 1; for(const c of sortedSpeedChanges()){ if(fFloat(c.beat) <= beat+1e-9) m = c.speed; } return m;
+}
+function maxBeatFloat(){
+  let m = 32;
+  for(const n of S.notes){ m = Math.max(m, fFloat(n.beat), n.endBeat?fFloat(n.endBeat):0); }
+  for(const c of S.bpmChanges){ m = Math.max(m, fFloat(c.beat)); }
+  for(const c of S.speedChanges){ m = Math.max(m, fFloat(c.beat)); }
+  if(S.audio){
+    const aEnd = audioMusicalSecondsEnd();
+    if(isFinite(aEnd)) m = Math.max(m, secondsToBeat(aEnd));
+  }
+  return m + 8;
+}
+
+/* ================= BPM区間 ⇄ 秒 ================= */
+function bpmSegments(){
+  const segs = [{ beat:0, bpm: (S.meta.BPM>0? S.meta.BPM:120) }];
+  for(const c of sortedChanges()){
+    const b = fFloat(c.beat);
+    if(b<=0) continue;
+    if(Math.abs(segs[segs.length-1].beat - b) < 1e-9) segs[segs.length-1].bpm = c.bpm;
+    else segs.push({ beat:b, bpm:c.bpm });
+  }
+  return segs;
+}
+function beatToSeconds(beat){
+  const segs = bpmSegments(); let sec = 0;
+  for(let i=0;i<segs.length;i++){
+    const start = segs[i].beat;
+    const end = (i+1<segs.length)? segs[i+1].beat : Infinity;
+    if(beat<=start) break;
+    sec += (Math.min(beat,end)-start) * 60 / segs[i].bpm;
+    if(beat<=end) break;
+  }
+  return sec;
+}
+function secondsToBeat(sec){
+  const segs = bpmSegments(); let beat = 0, rest = sec;
+  for(let i=0;i<segs.length;i++){
+    const start = segs[i].beat;
+    const end = (i+1<segs.length)? segs[i+1].beat : Infinity;
+    const segSec = (end===Infinity)? Infinity : (end-start)*60/segs[i].bpm;
+    if(rest <= segSec){ beat = start + rest * segs[i].bpm / 60; return beat; }
+    rest -= segSec; beat = end;
+  }
+  return beat;
+}
+function bpmAtBeat(beat){
+  let bpm = S.meta.BPM; for(const c of sortedChanges()){ if(fFloat(c.beat) <= beat+1e-9) bpm = c.bpm; } return bpm;
+}
+function offsetSeconds(){ return (S.meta.offset||0) / (S.offsetRate||44100); }
+function audioMusicalSecondsEnd(){
+  if(!S.audio) return -Infinity;
+  return S.audio.duration - offsetSeconds();
+}
+
+/* ================= 重複・ロング区間チェック ================= */
+/* node位置（始点・終点）を列挙 */
+function nodePositions(note){ return note.endBeat ? [note.beat, note.endBeat] : [note.beat]; }
+function validatePlacement(cand, ignoreIds){
+  // cand: {beat:F, block, endBeat:F|null}
+  for(const n of S.notes){
+    if(ignoreIds && ignoreIds.has(n.id)) continue;
+    if(n.block !== cand.block) continue;
+    // 同タイミング×同block
+    for(const p of nodePositions(cand)){
+      for(const q of nodePositions(n)){
+        if(fEq(p,q)) return "同じタイミング・同じレーンに既にノーツがあります";
+      }
+    }
+    // ロング区間チェック（区間内部への侵入と区間同士の重なり）
+    const cLong = !!cand.endBeat, nLong = !!n.endBeat;
+    if(cLong && nLong){
+      if(fCmp(cand.beat, n.endBeat) < 0 && fCmp(n.beat, cand.endBeat) < 0)
+        return "同じレーンでロング区間が重なります";
+    } else if(cLong && !nLong){
+      if(fCmp(cand.beat, n.beat) < 0 && fCmp(n.beat, cand.endBeat) < 0)
+        return "ロング区間内に同じレーンのノーツがあります";
+    } else if(!cLong && nLong){
+      if(fCmp(n.beat, cand.beat) < 0 && fCmp(cand.beat, n.endBeat) < 0)
+        return "ロング区間内には置けません";
+    }
+  }
+  if(cand.endBeat && fCmp(cand.endBeat, cand.beat) <= 0) return "ロングの終点は始点より後にしてください";
+  return null;
+}
+
+/* ================= Undo / Redo ================= */
+let undoStack = [], redoStack = [];
+function snapshot(){
+  return JSON.stringify({
+    meta:S.meta, types:S.types, selectedType:S.selectedType,
+    notes:S.notes.map(n=>({ beat:n.beat, block:n.block, type:n.type, endBeat:n.endBeat, orig:n.orig, speed:n.speed })),
+    bpmChanges:S.bpmChanges.map(c=>({ beat:c.beat, bpm:c.bpm, orig:c.orig })),
+    speedChanges:S.speedChanges.map(c=>({ beat:c.beat, speed:c.speed, orig:c.orig }))
+  });
+}
+function restore(snap){
+  const d = JSON.parse(snap);
+  S.meta = d.meta; S.types = d.types; S.selectedType = d.selectedType;
+  S.notes = d.notes.map(n=> mkNote({ beat:n.beat, block:n.block, type:n.type, endBeat:n.endBeat, orig:n.orig, speed:n.speed }));
+  S.bpmChanges = d.bpmChanges;
+  S.speedChanges = d.speedChanges || [];
+  S.selected.clear(); S.pendingLong = null;
+  syncMetaInputs(); renderTypeBar(); renderBpmList(); renderSpeedList(); requestRender(); updateInfo();
+}
+function pushUndo(){
+  undoStack.push(snapshot()); if(undoStack.length>120) undoStack.shift();
+  redoStack = [];
+}
+function doUndo(){ if(!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); markDirty(); }
+function doRedo(){ if(!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); markDirty(); }
+function markDirty(){ S.dirty = true; }
+
+/* ================= JSON 入出力 ================= */
+function importChart(data, fileName){
+  pushUndo();
+  S.meta = {
+    name: data.name ?? "New Song", songId: data.songId ?? "", difficulty: data.difficulty ?? "trace",
+    level: data.level ?? 1, charter: data.charter ?? "", maxBlock: data.maxBlock ?? 5,
+    BPM: data.BPM ?? 120, offset: data.offset ?? 0,
+    tsNum: (data.time_signature && parseInt(data.time_signature.num,10) >= 1) ? parseInt(data.time_signature.num,10) : 4,
+    tsDen: (data.time_signature && [1,2,4,8,16,32].includes(parseInt(data.time_signature.den,10))) ? parseInt(data.time_signature.den,10) : 4
+  };
+  S.types = JSON.parse(JSON.stringify(DEFAULT_TYPES));
+  if(Array.isArray(data.note_types)){
+    for(const t of data.note_types){
+      if(!t || typeof t.type !== "number") continue;
+      const idx = S.types.findIndex(x=>x.type===t.type);
+      const def = { type:t.type, name:String(t.name??("type"+t.type)), color:String(t.color??"#888888"), shape:String(t.shape??"circle"), long:!!t.long };
+      if(idx>=0) S.types[idx]=def; else S.types.push(def);
+    }
+    S.types.sort((a,b)=>a.type-b.type);
+  }
+  S.notes = [];
+  for(const raw of (data.notes||[])){
+    const beat = fFromNumLpb(raw.num||0, raw.LPB||1);
+    let endBeat = null, endOrig = null;
+    if(Array.isArray(raw.notes) && raw.notes.length>0){
+      const ch = raw.notes[0];
+      endBeat = fFromNumLpb(ch.num||0, ch.LPB||raw.LPB||1);
+      endOrig = { LPB: ch.LPB ?? raw.LPB, num: ch.num ?? 0 };
+      // 子がいるのに種定義がロングでない場合は、そのtypeをロングとして扱う（インポート救済）
+      if(!typeDef(raw.type)) S.types.push({ type:raw.type, name:"type"+raw.type, color:"#888888", shape:"circle", long:true });
+      else if(!isLongType(raw.type) && raw.type!==1) { /* type2以外は定義を尊重 */ }
+      if(raw.type===2 && !isLongType(2)){ const d=typeDef(2); if(d) d.long = true; }
+    }
+    if(!typeDef(raw.type)) S.types.push({ type:raw.type, name:"type"+raw.type, color:"#888888", shape:"circle", long:!!endBeat });
+    S.notes.push(mkNote({ beat, block:raw.block||0, type:raw.type, endBeat,
+      speed:(typeof raw.speed==="number" && isFinite(raw.speed) && raw.speed>0)? raw.speed : 1,
+      orig:{ LPB:raw.LPB, num:raw.num, endLPB:endOrig?endOrig.LPB:null, endNum:endOrig?endOrig.num:null } }));
+  }
+  S.bpmChanges = [];
+  if(Array.isArray(data.bpm_change)){
+    for(const c of data.bpm_change){
+      if(typeof c.BPM !== "number") continue;
+      S.bpmChanges.push({ beat: fFromNumLpb(c.num||0, c.LPB||1), bpm: c.BPM, orig:{ LPB:c.LPB, num:c.num } });
+    }
+  }
+  S.speedChanges = [];
+  if(Array.isArray(data.speed_change)){
+    for(const c of data.speed_change){
+      if(typeof c.speed !== "number" || !(c.speed > 0)) continue;
+      S.speedChanges.push({ beat: fFromNumLpb(c.num||0, c.LPB||1), speed: c.speed, orig:{ LPB:c.LPB, num:c.num } });
+    }
+  }
+  S.fileName = fileName || null;
+  S.selected.clear(); S.pendingLong = null; S.playBeat = 0; S.scrollBeat = 0;
+  S.selectedType = S.types[0] ? S.types[0].type : 1;
+  syncMetaInputs(); renderTypeBar(); renderBpmList(); renderSpeedList(); requestRender(); updateInfo();
+  markDirty();
+}
+function exportChart(){
+  const notes = sortedNotes().map(n=>{
+    const long = !!n.endBeat;
+    let start, end = null;
+    if(long){
+      // Unity側は終点を「親のLPB」で計算するため、始点と終点でLPBを統一する
+      const L = lcm(lcm(n.beat.d, n.endBeat.d), S.lpb);
+      start = { LPB:L, num: n.beat.n * L / n.beat.d };
+      end   = { LPB:L, num: n.endBeat.n * L / n.endBeat.d };
+      if(!n.orig || n.orig.LPB !== start.LPB || n.orig.num !== start.num || n.orig.endNum !== end.num){
+        /* 値が変わる場合は統一LPBで出す */
+      } else {
+        start = { LPB:n.orig.LPB, num:n.orig.num }; end = { LPB:n.orig.endLPB, num:n.orig.endNum };
+      }
+    } else if(n.orig && fEq(fFromNumLpb(n.orig.num, n.orig.LPB), n.beat)){
+      start = { LPB:n.orig.LPB, num:n.orig.num };
+    } else {
+      start = toNumLpb(n.beat, S.lpb);
+    }
+    const obj = { LPB:start.LPB, num:start.num, block:n.block, type:n.type, notes:[] };
+    if(long) obj.notes.push({ LPB:end.LPB, num:end.num, block:n.block, type:n.type, notes:[] });
+    if(n.speed && isFinite(n.speed) && Math.abs(n.speed-1)>0.000001) obj.speed = Math.round(n.speed*1000)/1000;
+    return obj;
+  });
+  const out = {
+    name:S.meta.name, songId:S.meta.songId, difficulty:S.meta.difficulty, level:S.meta.level,
+    charter:S.meta.charter, maxBlock:S.meta.maxBlock, BPM:S.meta.BPM, offset:S.meta.offset
+  };
+  if(S.bpmChanges.length){
+    out.bpm_change = sortedChanges().map(c=>{
+      const s = (c.orig && fEq(fFromNumLpb(c.orig.num, c.orig.LPB), c.beat)) ? { LPB:c.orig.LPB, num:c.orig.num } : toNumLpb(c.beat, S.lpb);
+      return { LPB:s.LPB, num:s.num, BPM:c.bpm };
+    });
+  }
+  if(S.speedChanges.length){
+    out.speed_change = sortedSpeedChanges().map(c=>{
+      const s = (c.orig && fEq(fFromNumLpb(c.orig.num, c.orig.LPB), c.beat)) ? { LPB:c.orig.LPB, num:c.orig.num } : toNumLpb(c.beat, S.lpb);
+      return { LPB:s.LPB, num:s.num, speed: Math.round(c.speed*1000)/1000 };
+    });
+  }
+  if((parseInt(S.meta.tsNum,10)||4) !== 4 || (parseInt(S.meta.tsDen,10)||4) !== 4){
+    out.time_signature = { num: parseInt(S.meta.tsNum,10)||4, den: parseInt(S.meta.tsDen,10)||4 };
+  }
+  const typesDiffer = S.types.length !== DEFAULT_TYPES.length || S.types.some((t,i)=>{
+    const d = DEFAULT_TYPES.find(x=>x.type===t.type);
+    return !d || d.name!==t.name || d.color!==t.color || d.shape!==t.shape || d.long!==t.long;
+  });
+  if(typesDiffer) out.note_types = S.types.map(t=>({ type:t.type, name:t.name, color:t.color, shape:t.shape, long:t.long }));
+  out.notes = notes;
+  return out;
+}
+function saveFileName(){
+  if(S.fileName) return S.fileName;
+  const base = (S.meta.name||"chart").replace(/\s+/g,"_");
+  return base + "_" + (S.meta.difficulty||"trace") + ".json";
+}
+function firstNoteBeat(){
+  if(!S.notes.length) return null;
+  let m = null; for(const n of S.notes){ if(m===null || fCmp(n.beat,m)<0) m = n.beat; } return m;
+}
+
+/* ================= DOM / 表示 ================= */
+const $ = id => document.getElementById(id);
+const canvas = $("editorCanvas"), ctx2d = canvas.getContext("2d");
+const wrap = $("canvasWrap");
+const RULER_H = 30, GUTTER = 52, ROW_H = 52;
+let mouse = { x:0, y:0, beat:0, row:-1, inside:false };
+
+let toastTimer = null;
+function toast(msg, kind){
+  const t = $("toast"); t.textContent = msg; t.className = "show" + (kind?(" "+kind):"");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>{ t.className=""; }, 3600);
+}
+function fmtTime(sec){
+  if(sec<0) sec=0;
+  const m = Math.floor(sec/60), s = sec - m*60;
+  return m + ":" + s.toFixed(3).padStart(6,"0");
+}
+function canvasHeight(){ return RULER_H + S.meta.maxBlock * ROW_H + 6; }
+function resizeCanvas(){
+  const w = wrap.clientWidth || document.body.clientWidth;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = w + "px"; canvas.style.height = canvasHeight() + "px";
+  canvas.width = Math.round(w*dpr); canvas.height = Math.round(canvasHeight()*dpr);
+  ctx2d.setTransform(dpr,0,0,dpr,0,0);
+  requestRender();
+}
+function beatToX(beatFloat){ return GUTTER + (beatFloat - S.scrollBeat) * S.pxPerBeat; }
+function xToBeat(x){ return S.scrollBeat + (x - GUTTER) / S.pxPerBeat; }
+function rowCenterY(block){ return RULER_H + block*ROW_H + ROW_H/2; }
+
+let renderQueued = false;
+function requestRender(){
+  if(renderQueued) return; renderQueued = true;
+  requestAnimationFrame(()=>{ renderQueued=false; draw(); });
+}
+const PAL_LIGHT = { bg:"#f4f6fb", rowA:"#f8fafd", rowB:"#eef2f9", rowLine:"#d5dce9", laneText:"#52607a", gridMeasure:"#9fb0cc", gridBeat:"#c3cee0", gridSub:"#e2e8f2", rulerBg:"#e6eaf3", rulerLine:"#c9d2e0", badge:"#111827", selDash:"#111827" };
+const PAL_DARK = { bg:"#11151d", rowA:"#171c26", rowB:"#131824", rowLine:"#2a3242", laneText:"#93a1ba", gridMeasure:"#3d4a63", gridBeat:"#2c3648", gridSub:"#1f2735", rulerBg:"#1b2230", rulerLine:"#2a3242", badge:"#f3f4f6", selDash:"#f9fafb" };
+function pal(){ return S.dark ? PAL_DARK : PAL_LIGHT; }
+function draw(){
+  const P = pal();
+  const W = canvas.clientWidth, H = canvasHeight();
+  ctx2d.clearRect(0,0,W,H);
+  const endBeat = xToBeat(W) + 1;
+  // 背景
+  ctx2d.fillStyle = P.bg; ctx2d.fillRect(0,0,W,H);
+  // レーン行
+  for(let r=0;r<S.meta.maxBlock;r++){
+    const y = RULER_H + r*ROW_H;
+    ctx2d.fillStyle = (r%2===0)? P.rowA : P.rowB;
+    ctx2d.fillRect(GUTTER,y,W-GUTTER,ROW_H);
+    ctx2d.strokeStyle = P.rowLine; ctx2d.beginPath(); ctx2d.moveTo(GUTTER,y+ROW_H); ctx2d.lineTo(W,y+ROW_H); ctx2d.stroke();
+    ctx2d.fillStyle = P.laneText; ctx2d.font = "11px sans-serif"; ctx2d.textAlign="center";
+    ctx2d.fillText(String(r), GUTTER/2, y+ROW_H/2+4);
+    if(r===WIDE_BLOCK){ ctx2d.fillStyle="#b45309"; ctx2d.font="9px sans-serif"; ctx2d.fillText("wide", GUTTER/2, y+ROW_H/2+16); }
+  }
+  // グリッド線
+  const MB = measureBeats();
+  const firstGrid = Math.floor(S.scrollBeat * S.lpb);
+  for(let g=firstGrid; g/S.lpb <= endBeat; g++){
+    const b = g / S.lpb; if(b<0) continue;
+    const x = beatToX(b); if(x<GUTTER) continue;
+    const isBeat = (g % S.lpb === 0);
+    const mq = b / MB, isMeasure = Math.abs(mq - Math.round(mq)) < 1e-9;
+    ctx2d.strokeStyle = isMeasure? P.gridMeasure : (isBeat? P.gridBeat : P.gridSub);
+    ctx2d.lineWidth = isMeasure? 1.4 : 1;
+    ctx2d.beginPath(); ctx2d.moveTo(x,RULER_H); ctx2d.lineTo(x,H); ctx2d.stroke(); ctx2d.lineWidth=1;
+  }
+  // ルーラー
+  ctx2d.fillStyle = P.rulerBg; ctx2d.fillRect(0,0,W,RULER_H);
+  ctx2d.strokeStyle = P.rulerLine; ctx2d.beginPath(); ctx2d.moveTo(0,RULER_H); ctx2d.lineTo(W,RULER_H); ctx2d.stroke();
+  ctx2d.fillStyle = P.laneText; ctx2d.font = "10px sans-serif"; ctx2d.textAlign="left";
+  const firstMeasure = Math.floor(S.scrollBeat / MB);
+  for(let mI=firstMeasure; mI*MB <= endBeat; mI++){
+    if(mI<0) continue; const x = beatToX(mI*MB); if(x<GUTTER+14) continue;
+    ctx2d.fillText(String(mI), x+3, 13);
+  }
+  // BPM変更マーカー
+  for(const c of sortedChanges()){
+    const x = beatToX(fFloat(c.beat)); if(x<GUTTER||x>W) continue;
+    ctx2d.fillStyle = "#7c3aed";
+    ctx2d.beginPath(); ctx2d.moveTo(x,16); ctx2d.lineTo(x+5,22); ctx2d.lineTo(x,28); ctx2d.lineTo(x-5,22); ctx2d.closePath(); ctx2d.fill();
+    ctx2d.font="9px sans-serif"; ctx2d.textAlign="left"; ctx2d.fillText("BPM "+c.bpm, x+7, 26);
+    ctx2d.strokeStyle = "rgba(124,58,237,.4)"; ctx2d.beginPath(); ctx2d.moveTo(x,RULER_H); ctx2d.lineTo(x,H); ctx2d.stroke();
+  }
+  // 速度変更マーカー（ソフラン）
+  for(const c of sortedSpeedChanges()){
+    const x = beatToX(fFloat(c.beat)); if(x<GUTTER||x>W) continue;
+    ctx2d.fillStyle = "#ea580c";
+    ctx2d.beginPath(); ctx2d.moveTo(x,2); ctx2d.lineTo(x+5,8); ctx2d.lineTo(x,14); ctx2d.lineTo(x-5,8); ctx2d.closePath(); ctx2d.fill();
+    ctx2d.font="9px sans-serif"; ctx2d.textAlign="left"; ctx2d.fillText("速度 ×"+(Math.round(c.speed*100)/100), x+7, 11);
+    ctx2d.strokeStyle = "rgba(234,88,12,.4)"; ctx2d.beginPath(); ctx2d.moveTo(x,RULER_H); ctx2d.lineTo(x,H); ctx2d.stroke();
+  }
+  // block4 重ね表示（クリック対象外のオーバーレイ）
+  if(S.wideOverlay && S.meta.maxBlock > WIDE_BLOCK){
+    const yTop = RULER_H + 0*ROW_H + 6, yBot = RULER_H + 3*ROW_H + ROW_H - 6;
+    for(const n of S.notes){
+      if(n.block !== WIDE_BLOCK) continue;
+      const d = typeDef(n.type); const col = d? d.color : "#eab308";
+      const x1 = beatToX(fFloat(n.beat));
+      if(n.endBeat){
+        const x2 = beatToX(fFloat(n.endBeat));
+        if(x2<GUTTER||x1>W) continue;
+        ctx2d.fillStyle = col + "55"; ctx2d.fillRect(Math.max(x1,GUTTER), yTop, x2-Math.max(x1,GUTTER), yBot-yTop);
+        ctx2d.strokeStyle = col; ctx2d.strokeRect(Math.max(x1,GUTTER), yTop, x2-Math.max(x1,GUTTER), yBot-yTop);
+      } else {
+        if(x1<GUTTER||x1>W) continue;
+        ctx2d.fillStyle = col + "cc";
+        roundRect(x1-6.5, yTop, 13, yBot-yTop, 6); ctx2d.fill();
+        ctx2d.strokeStyle = "#ffffff"; ctx2d.stroke();
+      }
+    }
+  }
+  // ノーツ
+  for(const n of sortedNotes()) drawNote(n, false);
+  // ロング入力中
+  if(S.pendingLong){
+    const x = beatToX(fFloat(S.pendingLong.beat)), y = rowCenterY(S.pendingLong.block);
+    ctx2d.strokeStyle = "#2563eb"; ctx2d.setLineDash([4,3]);
+    ctx2d.beginPath(); ctx2d.moveTo(x,y); ctx2d.lineTo(Math.max(mouse.x,GUTTER), y); ctx2d.stroke(); ctx2d.setLineDash([]);
+    ctx2d.fillStyle = "#2563eb"; ctx2d.beginPath(); ctx2d.arc(x,y,7,0,Math.PI*2); ctx2d.fill();
+  }
+  // 範囲選択矩形
+  if(drag && drag.kind==="range" && drag.cur){
+    ctx2d.fillStyle = "rgba(37,99,235,.13)";
+    const rx = Math.min(drag.startX,drag.cur.x), ry = Math.min(drag.startY,drag.cur.y);
+    ctx2d.fillRect(rx,ry,Math.abs(drag.cur.x-drag.startX),Math.abs(drag.cur.y-drag.startY));
+    ctx2d.strokeStyle = "#2563eb"; ctx2d.strokeRect(rx,ry,Math.abs(drag.cur.x-drag.startX),Math.abs(drag.cur.y-drag.startY));
+  }
+  // 再生位置（赤線）
+  const px = beatToX(S.playBeat);
+  if(px>=GUTTER && px<=W){
+    ctx2d.strokeStyle = "#dc2626"; ctx2d.lineWidth=2;
+    ctx2d.beginPath(); ctx2d.moveTo(px,0); ctx2d.lineTo(px,H); ctx2d.stroke(); ctx2d.lineWidth=1;
+  }
+  // ホバーセル
+  if(mouse.inside && mouse.row>=0 && mouse.row<S.meta.maxBlock && !PB.playing){
+    const sb = fSnapBeat(Math.max(0,mouse.beat), S.lpb);
+    const x = beatToX(fFloat(sb)), y = rowCenterY(mouse.row);
+    ctx2d.fillStyle = "rgba(37,99,235,.20)";
+    ctx2d.beginPath(); ctx2d.arc(x,y,9,0,Math.PI*2); ctx2d.fill();
+  }
+  updateScrollBar();
+}
+function roundRect(x,y,w,h,r){
+  ctx2d.beginPath();
+  ctx2d.moveTo(x+r,y); ctx2d.arcTo(x+w,y,x+w,y+h,r); ctx2d.arcTo(x+w,y+h,x,y+h,r);
+  ctx2d.arcTo(x,y+h,x,y,r); ctx2d.arcTo(x,y,x+w,y,r); ctx2d.closePath();
+}
+function drawShape(x,y,shape,color,r){
+  ctx2d.fillStyle = color; ctx2d.strokeStyle = "#ffffff"; ctx2d.lineWidth = 1.6;
+  ctx2d.beginPath();
+  if(shape==="diamond"){ ctx2d.moveTo(x,y-r); ctx2d.lineTo(x+r,y); ctx2d.lineTo(x,y+r); ctx2d.lineTo(x-r,y); ctx2d.closePath(); }
+  else if(shape==="bar"){ roundRect(x-r*0.62, y-r*1.5, r*1.24, r*3, 5); }
+  else if(shape==="triangle"){ ctx2d.moveTo(x,y-r); ctx2d.lineTo(x+r,y+r*0.8); ctx2d.lineTo(x-r,y+r*0.8); ctx2d.closePath(); }
+  else { ctx2d.arc(x,y,r,0,Math.PI*2); }
+  ctx2d.fill(); ctx2d.stroke(); ctx2d.lineWidth=1;
+}
+function drawNote(n, ghost){
+  const d = typeDef(n.type); const col = d? d.color : "#888"; const shape = d? d.shape : "circle";
+  const y = rowCenterY(n.block);
+  const x1 = beatToX(fFloat(n.beat));
+  const W = canvas.clientWidth;
+  if(n.endBeat){
+    const x2 = beatToX(fFloat(n.endBeat));
+    if(x2<GUTTER||x1>W) return;
+    ctx2d.fillStyle = col + "77"; ctx2d.fillRect(x1, y-8, x2-x1, 16);
+    ctx2d.strokeStyle = col; ctx2d.strokeRect(x1, y-8, x2-x1, 16);
+    if(x2>=GUTTER) drawShape(x2,y,shape,col,10);
+    if(x1>=GUTTER) drawShape(x1,y,shape,col,10);
+  } else {
+    if(x1<GUTTER||x1>W) return;
+    drawShape(x1,y,shape,col,11);
+  }
+  if(n.speed && isFinite(n.speed) && Math.abs(n.speed-1)>0.000001 && x1>=GUTTER){
+    ctx2d.fillStyle = pal().badge; ctx2d.font = "bold 10px sans-serif"; ctx2d.textAlign = "center";
+    ctx2d.fillText("×" + (Math.round(n.speed*100)/100), x1, y-18);
+  }
+  if(S.selected.has(n.id)){
+    ctx2d.strokeStyle = pal().selDash; ctx2d.lineWidth=2; ctx2d.setLineDash([3,2]);
+    const xr = n.endBeat? beatToX(fFloat(n.endBeat)) : x1;
+    ctx2d.strokeRect(Math.min(x1,xr)-14, y-15, Math.abs(xr-x1)+28, 30);
+    ctx2d.setLineDash([]); ctx2d.lineWidth=1;
+  }
+}
+function updateScrollBar(){
+  const total = maxBeatFloat();
+  const view = (canvas.clientWidth - GUTTER) / S.pxPerBeat;
+  const sb = $("hScroll");
+  const maxScroll = Math.max(0, total - view);
+  sb.value = maxScroll>0 ? String(Math.round(S.scrollBeat / maxScroll * 1000)) : "0";
+  sb.dataset.maxScroll = String(maxScroll);
+  sb.dataset.view = String(view);
+}
+function updateInfo(){
+  const aTxt = S.audio ? (S.audio.name + " / " + S.audio.duration.toFixed(2) + "s") : "(音声未読み込み: 無音で編集できます)";
+  $("infoLine").textContent = "LPB " + S.lpb + "  BPM " + bpmAtBeat(S.playBeat) + " (初期 " + S.meta.BPM + ")" + (S.speedChanges.length? ("  速度 ×" + (Math.round(speedAtBeat(S.playBeat)*100)/100)) : "") + "  notes " + S.notes.length + "  " + aTxt;
+  $("timeDisp").textContent = fmtTime(beatToSeconds(S.playBeat));
+  $("playPosInfo").textContent = "位置: " + S.playBeat.toFixed(2) + " 拍 / " + fmtTime(beatToSeconds(S.playBeat));
+  $("offsetInfo").textContent = "offset = " + offsetSeconds().toFixed(4) + " s（" + S.meta.offset + " samples ÷ " + S.offsetRate + " Hz 換算。Unity側は offset / AudioClip.frequency で計算）";
+  $("audioInfo").textContent = S.audio ? ("音声: " + S.audio.name + " / 長さ " + S.audio.duration.toFixed(3) + "s / 元レート " + (S.audio.fileRate||"?") + "Hz" + (S.audio.fileSamples? (" / 総サンプル " + S.audio.fileSamples):"")) : "音声未読み込み";
+  $("fileNameInfo").textContent = S.fileName || ("（新規 → " + saveFileName() + "）");
+  const fn = firstNoteBeat();
+  $("warnInfo").textContent = (fn && !fEq(fn, F(0,1))) ?
+    "注意: 最初のノーツが 0 拍目にありません。Unity側 (ChartNoteSpawner) は最初のノーツを時刻0に正規化するため、再生タイミングが想定とずれます。" : "";
+  const d = typeDef(S.selectedType);
+  if(d){
+    $("typeName").value = d.name; $("typeColor").value = d.color; $("typeShape").value = d.shape; $("typeLong").checked = d.long;
+    $("typeIdInfo").textContent = "type " + d.type + (d.type<=9? (" / キー " + (S.types.findIndex(t=>t.type===d.type)+1)) : "");
+  }
+  renderBpmList(); renderSpeedList();
+}
+function syncTsInfo(){
+  const mb = measureBeats();
+  $("tsInfo").textContent = (Math.round(mb*100)/100) + " 拍";
+}
+function syncMetaInputs(){
+  $("inBpm").value = S.meta.BPM; $("inMaxBlock").value = S.meta.maxBlock; $("inOffset").value = S.meta.offset;
+  $("inTsNum").value = S.meta.tsNum ?? 4; $("inTsDen").value = String(S.meta.tsDen ?? 4); syncTsInfo();
+  $("inOffsetRate").value = S.offsetRate;
+  $("inName").value = S.meta.name; $("inSongId").value = S.meta.songId;
+  if(![...$("inDifficulty").options].some(o=>o.value===S.meta.difficulty)){
+    const opt = document.createElement("option"); opt.value = S.meta.difficulty; opt.textContent = S.meta.difficulty; $("inDifficulty").appendChild(opt);
+  }
+  $("inDifficulty").value = S.meta.difficulty; $("inLevel").value = S.meta.level; $("inCharter").value = S.meta.charter;
+  document.title = "ノーツエディタ - " + (S.fileName || S.meta.name);
+}
+function renderTypeBar(){
+  const bar = $("typeBar"); bar.innerHTML = "";
+  S.types.forEach((t,i)=>{
+    const b = document.createElement("button");
+    b.className = "type-chip" + (t.type===S.selectedType? " sel":"");
+    const sw = document.createElement("span"); sw.className="sw";
+    sw.style.background = t.color;
+    sw.style.borderRadius = t.shape==="circle"? "50%" : "2px";
+    if(t.shape==="diamond") sw.style.transform = "rotate(45deg)";
+    b.appendChild(sw);
+    b.appendChild(document.createTextNode(t.name + (i<9? " ("+(i+1)+")" : "")));
+    b.title = "type " + t.type + (t.long? " / ロング":"");
+    b.onclick = ()=>{ S.selectedType = t.type; S.pendingLong=null; renderTypeBar(); updateInfo(); requestRender(); };
+    bar.appendChild(b);
+  });
+  const add = document.createElement("button"); add.textContent = "＋"; add.title = "ノーツ種を追加";
+  add.onclick = addType;
+  bar.appendChild(add);
+}
+function addType(){
+  pushUndo();
+  let id = 1; while(typeDef(id)) id++;
+  if(id===1 || id===2){ /* 1,2が欠けている場合はそれを復活 */ }
+  S.types.push({ type:id, name:"新規"+id, color:"#10b981", shape:"circle", long:false });
+  S.types.sort((a,b)=>a.type-b.type);
+  S.selectedType = id; markDirty(); renderTypeBar(); updateInfo(); toast("ノーツ種 type " + id + " を追加しました");
+}
+function renderBpmList(){
+  const el = $("bpmList"); if(!el) return;
+  el.innerHTML = "";
+  const list = sortedChanges();
+  if(!list.length){ el.innerHTML = '<div class="small">変更なし（初期BPMのみ）</div>'; return; }
+  for(const c of list){
+    const row = document.createElement("div"); row.className = "bpm-row";
+    const beatF = fFloat(c.beat);
+    const lab = document.createElement("span"); lab.style.flex="1";
+    lab.textContent = beatF.toFixed(2) + " 拍（" + (beatF/measureBeats()).toFixed(2) + " 小節）";
+    const inp = document.createElement("input"); inp.type="number"; inp.step="0.01"; inp.min="1"; inp.value=c.bpm;
+    inp.onchange = ()=>{ const v=parseFloat(inp.value); if(v>0){ pushUndo(); c.bpm=v; c.orig=null; markDirty(); requestRender(); updateInfo(); } };
+    const del = document.createElement("button"); del.textContent="削除";
+    del.onclick = ()=>{ pushUndo(); S.bpmChanges = S.bpmChanges.filter(x=>x!==c); markDirty(); requestRender(); updateInfo(); };
+    row.appendChild(lab); row.appendChild(inp); row.appendChild(del);
+    el.appendChild(row);
+  }
+}
+function renderSpeedList(){
+  const el = $("speedList"); if(!el) return;
+  el.innerHTML = "";
+  const list = sortedSpeedChanges();
+  if(!list.length){ el.innerHTML = '<div class="small">変更なし（ベース速度 ×1）</div>'; return; }
+  for(const c of list){
+    const row = document.createElement("div"); row.className = "bpm-row";
+    const beatF = fFloat(c.beat);
+    const lab = document.createElement("span"); lab.style.flex="1";
+    lab.textContent = beatF.toFixed(2) + " 拍（" + (beatF/measureBeats()).toFixed(2) + " 小節）から";
+    const inp = document.createElement("input"); inp.type="number"; inp.step="0.05"; inp.min="0.25"; inp.max="4"; inp.value=c.speed;
+    inp.onchange = ()=>{ pushUndo(); c.speed = clampSpeed(inp.value); inp.value = String(c.speed); c.orig = null; markDirty(); requestRender(); updateInfo(); refreshSelInfo(); };
+    const del = document.createElement("button"); del.textContent="削除";
+    del.onclick = ()=>{ pushUndo(); S.speedChanges = S.speedChanges.filter(x=>x!==c); markDirty(); renderSpeedList(); requestRender(); updateInfo(); refreshSelInfo(); };
+    row.appendChild(lab); row.appendChild(inp); row.appendChild(del);
+    el.appendChild(row);
+  }
+}
+
+/* ================= キャンバス操作 ================= */
+let drag = null;
+function canvasPos(e){
+  const r = canvas.getBoundingClientRect();
+  return { x:e.clientX-r.left, y:e.clientY-r.top };
+}
+function rowAt(y){ return Math.floor((y - RULER_H) / ROW_H); }
+function noteAt(x,y){
+  const list = sortedNotes().reverse();
+  for(const n of list){
+    if(rowAt(y) !== n.block) continue;
+    const cy = rowCenterY(n.block);
+    if(Math.abs(y-cy) > ROW_H/2) continue;
+    const x1 = beatToX(fFloat(n.beat));
+    if(Math.abs(x-x1) <= 13 && Math.abs(y-cy) <= 17) return { note:n, part:"start" };
+    if(n.endBeat){
+      const x2 = beatToX(fFloat(n.endBeat));
+      if(Math.abs(x-x2) <= 13 && Math.abs(y-cy) <= 17) return { note:n, part:"end" };
+      if(x > x1 && x < x2 && Math.abs(y-cy) <= 11) return { note:n, part:"body" };
+    }
+  }
+  return null;
+}
+function selectOnly(id){ S.selected.clear(); if(id!==null && id!==undefined) S.selected.add(id); refreshSelInfo(); }
+function refreshSelInfo(){
+  const el = $("selNoteInfo"); if(!el) return;
+  const spdIn = $("inNoteSpeed");
+  if(S.selected.size===0){ el.textContent = "ノーツ未選択"; return; }
+  const sel = S.notes.filter(x=>S.selected.has(x.id));
+  if(spdIn && sel.length && sel.every(x=>(x.speed||1)===(sel[0].speed||1))) spdIn.value = String(sel[0].speed||1);
+  if(S.selected.size>1){ el.textContent = S.selected.size + " 個のノーツを選択中"; return; }
+  const n = sel[0];
+  if(!n){ el.textContent="ノーツ未選択"; return; }
+  const d = typeDef(n.type);
+  const own = n.speed||1, base = speedAtBeat(fFloat(n.beat)), eff = own*base;
+  const fmtM = v=> String(Math.round(v*100)/100);
+  el.textContent = "選択中: " + (d?d.name:("type"+n.type)) + " / block " + n.block + " / " + fFloat(n.beat).toFixed(3) + " 拍" +
+    (n.endBeat? (" 〜 " + fFloat(n.endBeat).toFixed(3) + " 拍") : "") + " / " + fmtTime(beatToSeconds(fFloat(n.beat))) +
+    ((Math.abs(own-1)>0.000001)? (" / 固有 ×" + fmtM(own)) : "") +
+    ((Math.abs(base-1)>0.000001)? (" / ベース ×" + fmtM(base) + " → 実効 ×" + fmtM(eff)) : "");
+}
+function clampSpeed(v){ v = parseFloat(v); if(!isFinite(v) || v<=0) return 1; return Math.min(4, Math.max(0.25, v)); }
+function applySpeedToSelection(){
+  if(!S.selected.size) return;
+  const v = clampSpeed($("inNoteSpeed").value);
+  $("inNoteSpeed").value = String(v);
+  pushUndo();
+  S.notes.forEach(n=>{ if(S.selected.has(n.id)) n.speed = v; });
+  markDirty(); requestRender(); refreshSelInfo();
+}
+function deleteNotes(ids){
+  if(!ids.size) return;
+  pushUndo();
+  S.notes = S.notes.filter(n=>!ids.has(n.id));
+  S.selected.clear(); markDirty(); requestRender(); updateInfo(); refreshSelInfo();
+}
+function handleClick(x,y){
+  const row = rowAt(y);
+  const beatF = fSnapBeat(Math.max(0, xToBeat(x)), S.lpb);
+  if(row<0 || row>=S.meta.maxBlock) return;
+  const hit = noteAt(x,y);
+  if(S.mode==="delete"){
+    if(hit) deleteNotes(new Set([hit.note.id]));
+    return;
+  }
+  if(S.mode==="move" || S.mode==="range"){
+    if(hit) selectOnly(hit.note.id); else selectOnly(null);
+    requestRender(); return;
+  }
+  // place
+  if(hit){ selectOnly(hit.note.id); requestRender(); return; }
+  const t = S.selectedType;
+  if(isLongType(t)){
+    if(!S.pendingLong){
+      const err = validatePlacement({ beat:beatF, block:row, endBeat:null }, null);
+      if(err){ toast(err, "err"); return; }
+      S.pendingLong = { beat:beatF, block:row };
+      toast("ロング始点を置きました。終点をタップしてください（同じレーンのみ）");
+    } else {
+      const cand = { beat:S.pendingLong.beat, block:S.pendingLong.block, endBeat:beatF };
+      const err = validatePlacement(cand, null);
+      if(err){ toast(err, "err"); return; }
+      pushUndo();
+      S.notes.push(mkNote({ beat:cand.beat, block:cand.block, type:t, endBeat:beatF, orig:null, speed:S.newNoteSpeed }));
+      S.pendingLong = null; markDirty();
+    }
+  } else {
+    if(S.pendingLong) S.pendingLong = null;
+    const err = validatePlacement({ beat:beatF, block:row, endBeat:null }, null);
+    if(err){ toast(err, "err"); return; }
+    pushUndo();
+    const nn = mkNote({ beat:beatF, block:row, type:t, endBeat:null, orig:null, speed:S.newNoteSpeed });
+    S.notes.push(nn); selectOnly(nn.id); markDirty();
+  }
+  requestRender(); updateInfo(); refreshSelInfo();
+}
+canvas.addEventListener("mousemove", e=>{
+  const p = canvasPos(e);
+  mouse.x=p.x; mouse.y=p.y; mouse.inside=true; mouse.beat=xToBeat(p.x); mouse.row=rowAt(p.y);
+  if(drag){
+    const dx = p.x-drag.startX, dy = p.y-drag.startY;
+    if(Math.abs(dx)+Math.abs(dy) > 4) drag.moved = true;
+    if((drag.kind==="pan" || drag.kind==="maybeClick") && drag.moved){
+      S.scrollBeat = Math.max(0, drag.startScroll - (p.x-drag.startX)/S.pxPerBeat);
+    } else if(drag.kind==="range"){
+      drag.cur = p;
+    } else if(drag.kind==="move" && drag.moved){
+      const n = drag.note, row = Math.max(0, Math.min(S.meta.maxBlock-1, rowAt(p.y)));
+      const snap = fSnapBeat(Math.max(0, xToBeat(p.x)), S.lpb);
+      if(drag.part==="start"){
+        n.beat = snap; n.block = row; if(n.endBeat && fCmp(n.endBeat,n.beat)<=0) n.endBeat = fAdd(n.beat, F(1,S.lpb));
+      } else if(drag.part==="end"){
+        n.endBeat = snap;
+      } else {
+        const delta = fSub(snap, drag.grabSnap);
+        n.beat = fAdd(drag.orig.beat, delta); if(fFloat(n.beat)<0) n.beat = F(0,1);
+        if(n.endBeat) n.endBeat = fAdd(n.beat, fSub(drag.orig.endBeat, drag.orig.beat));
+        n.block = row;
+      }
+    }
+  }
+  requestRender();
+});
+canvas.addEventListener("mouseleave", ()=>{ mouse.inside=false; requestRender(); });
+canvas.addEventListener("mousedown", e=>{
+  if(e.button===2) return;
+  const p = canvasPos(e);
+  if(p.y < RULER_H){ // ルーラー: シーク
+    seek(Math.max(0, xToBeat(p.x)));
+    return;
+  }
+  if(e.ctrlKey || e.metaKey || S.mode==="range"){
+    drag = { kind:"range", startX:p.x, startY:p.y, cur:p, moved:false };
+    return;
+  }
+  if(S.mode==="move"){
+    const hit = noteAt(p.x,p.y);
+    if(hit){
+      selectOnly(hit.note.id);
+      drag = { kind:"move", note:hit.note, part:hit.part, startX:p.x, startY:p.y, moved:false,
+               grabSnap: fSnapBeat(Math.max(0,xToBeat(p.x)), S.lpb),
+               orig:{ beat:hit.note.beat, endBeat:hit.note.endBeat, block:hit.note.block },
+               preSnap: snapshot() };
+    } else {
+      drag = { kind:"none", startX:p.x, startY:p.y, moved:false };
+    }
+    requestRender(); return;
+  }
+  // place / delete: クリックかパンかは mouseup で判定
+  drag = { kind:"maybeClick", startX:p.x, startY:p.y, moved:false, startScroll:S.scrollBeat };
+});
+canvas.addEventListener("mouseup", e=>{
+  const p = canvasPos(e);
+  if(!drag) return;
+  const d = drag; drag = null;
+  if(d.kind==="maybeClick"){
+    if(d.moved){ S.scrollBeat = Math.max(0, d.startScroll - (p.x-d.startX)/S.pxPerBeat); requestRender(); }
+    else handleClick(p.x,p.y);
+    return;
+  }
+  if(d.kind==="pan"){ requestRender(); return; }
+  if(d.kind==="range"){
+    if(!d.moved || !d.cur){ selectOnly(null); requestRender(); return; }
+    const rx0=Math.min(d.startX,d.cur.x), rx1=Math.max(d.startX,d.cur.x);
+    const ry0=Math.min(d.startY,d.cur.y), ry1=Math.max(d.startY,d.cur.y);
+    const ids = new Set();
+    for(const n of S.notes){
+      const cy = rowCenterY(n.block); if(cy<ry0||cy>ry1) continue;
+      const x1 = beatToX(fFloat(n.beat)); const x2 = n.endBeat? beatToX(fFloat(n.endBeat)) : x1;
+      if(Math.max(x1,rx0) <= Math.min(x2,rx1)) ids.add(n.id);
+    }
+    S.selected = ids; refreshSelInfo(); requestRender(); return;
+  }
+  if(d.kind==="move"){
+    if(!d.moved){ requestRender(); return; }
+    const n = d.note;
+    const err = validatePlacement({ beat:n.beat, block:n.block, endBeat:n.endBeat }, new Set([n.id]));
+    if(err){
+      n.beat=d.orig.beat; n.endBeat=d.orig.endBeat; n.block=d.orig.block;
+      toast(err + "（移動を取り消しました）", "err");
+    } else {
+      undoStack.push(d.preSnap); if(undoStack.length>120) undoStack.shift(); redoStack=[];
+      n.orig = null; markDirty();
+    }
+    requestRender(); updateInfo(); refreshSelInfo(); return;
+  }
+});
+canvas.addEventListener("contextmenu", e=>{
+  e.preventDefault();
+  const p = canvasPos(e); const hit = noteAt(p.x,p.y);
+  if(hit) deleteNotes(new Set([hit.note.id]));
+});
+canvas.addEventListener("wheel", e=>{
+  e.preventDefault();
+  const p = canvasPos(e);
+  if(e.ctrlKey || e.metaKey){
+    zoom(e.deltaY<0? 1.12 : 1/1.12, xToBeat(p.x));
+  } else {
+    S.scrollBeat = Math.max(0, S.scrollBeat + e.deltaY * 0.004 * (90/S.pxPerBeat) * 4);
+    requestRender();
+  }
+}, { passive:false });
+function zoom(factor, centerBeat){
+  const before = centerBeat!==undefined? centerBeat : S.playBeat;
+  const xBefore = beatToX(before);
+  S.pxPerBeat = Math.max(20, Math.min(380, S.pxPerBeat * factor));
+  if(centerBeat!==undefined) S.scrollBeat = Math.max(0, before - (xBefore-GUTTER)/S.pxPerBeat);
+  requestRender();
+}
+$("hScroll").addEventListener("input", e=>{
+  const maxScroll = parseFloat(e.target.dataset.maxScroll||"0");
+  S.scrollBeat = maxScroll * parseFloat(e.target.value)/1000;
+  requestRender();
+});
+
+/* ================= 音声 / 再生 ================= */
+let AC = null, clapBuffer = null;
+/* ユーザー提供のクラップ音 (clap.wav)。元の3.4秒のうち音本体は冒頭約0.1秒で残りは無音だったため、0.25秒に切り詰めて16bit化したものを埋め込んでいる */
+const CLAP_WAV_B64 = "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HAAcADAAMAAkACQACQAJAPT/9P/0//T/EAAQACcAJwAiACIADgAOAAoACgACAAIA7v/u/+P/4//I/8j/rv+u/6//r/+5/7n/x//H/+7/7v8JAAkADgAOADQANABSAFIASQBJACUAJQACAAIA/////wEAAQAZABkAKQApACMAIwAiACIAHwAfAP////+6/7r/kv+S/5r/mv+z/7P/wf/B/9H/0f/0//T/HQAdADoAOgAoACgAHAAcADMAMwA3ADcAKAAoAAwADAD//////v/+/xQAFAAdAB0A9P/0/9b/1v/U/9T/8//z/+7/7v/R/9H/2//b/+z/7P8CAAIACwALABIAEgAhACEAGwAbABEAEQARABEAFQAVACkAKQAwADAAFwAXAOb/5v/t/+3/BAAEAOz/7P/v/+//+f/5//n/+f8CAAIACgAKAAIAAgACAAIACgAKAPX/9f/R/9H/yv/K/9f/1//R/9H/zv/O/+H/4f8EAAQAIwAjABoAGgAVABUAKQApACAAIAAkACQALgAuABYAFgDu/+7/6v/q/xoAGgAtAC0AHAAcAAsACwD4//j/6P/o/+f/5//U/9T/wf/B/8z/zP/l/+X/BAAEABIAEgAyADIAPwA/AC0ALQAjACMAAAAAAN7/3v/N/83/xP/E/8P/w//F/8X/0v/S/+X/5f/r/+v/+v/6/x4AHgAkACQAAAAAAP3//f8fAB8AGwAbABwAHAAnACcAHQAdACEAIQANAA0A9P/0/wcABwAUABQACQAJAP7//v8LAAsAGAAYABgAGAAYABgAFAAUAAAAAADm/+b/8P/w//3//f/x//H/2v/a/8v/y//N/83/1v/W/9r/2v/U/9T/4//j/wQABAAPAA8AFgAWACwALAAwADAAIwAjABQAFAAKAAoA/v/+/wAAAAAIAAgACgAKABkAGQAVABUADgAOAAcABwDu/+7/2//b/9n/2f/O/87/v/+//8v/y//b/9v/9v/2/xoAGgAjACMAEwATAAoACgD+//7/8f/x/wsACwAyADIANgA2AB4AHgAbABsAHQAdAAQABAADAAMA8f/x/9D/0P/I/8j/zf/N/+3/7f8HAAcAFwAXACAAIAAYABgADgAOAAwADAAJAAkA7v/u/9X/1f/Q/9D/zP/M/+D/4P/y//L/6//r//7//v8NAA0AFwAXACAAIAAeAB4AEwATAAoACgALAAsAAAAAAAQABAAHAAcA9//3//P/8//l/+X/2f/Z/+T/5P//////HQAdABcAFwAQABAADgAOAAcABwAMAAwACAAIAAgACAAVABUAHwAfABkAGQAWABYAFwAXABAAEAAHAAcA+v/6//b/9v/v/+//6f/p//n/+f/u/+7/3//f/+3/7f/l/+X/5f/l/+n/6f/l/+X/8f/x/+//7//n/+f/7//v//3//f8MAAwAGgAaACEAIQAmACYALwAvADQANAA4ADgALgAuABMAEwAKAAoADAAMAAMAAwD0//T/5f/l/9z/3P/f/9//9P/0//L/8v/h/+H/2f/Z/9j/2P/g/+D/6f/p/wEAAQASABIABwAHAPf/9//y//L/8//z/+//7//t/+3/8f/x/wYABgAjACMAJgAmABwAHAAVABUAFgAWABQAFAAPAA8ACgAKAAUABQAUABQAGwAbABcAFwAMAAwA/P/8//H/8f/n/+f/2//b/93/3f/c/9z/3P/c//D/8P/y//L/+f/5/wQABAADAAMABAAEAAQABAAOAA4AHwAfABkAGQALAAsAEwATAB0AHQAeAB4AIAAgAA8ADwD1//X/9P/0/+//7//g/+D/3v/e/9n/2f/R/9H/0f/R/9D/0P/e/97//v/+/wcABwAFAAUABwAHABMAEwAmACYAIgAiAB0AHQAfAB8AGAAYAAkACQD2//b/9v/2/wEAAQAHAAcABAAEAP/////+//7//P/8/+z/7P/V/9X/z//P/+H/4f/+//7/FwAXADQANABDAEMANwA3ADEAMQAwADAAEQARAOv/6//Y/9j/yP/I/8L/wv/P/8//1//X/9X/1f/Y/9j/6//r//r/+v8AAAAAAQABAAkACQAPAA8AFwAXAB4AHgAcABwAHQAdABYAFgAZABkAIwAjABwAHAASABIACQAJAPn/+f/2//b/AAAAAAQABAALAAsADwAPABMAEwAAAAAA4v/i/9//3//m/+b/7f/t/9r/2v/I/8j/3f/d//r/+v8KAAoAHAAcAC0ALQAqACoAFAAUAAUABQAGAAYA/v/+//P/8//z//P/7//v/+3/7f/z//P/+//7/wQABAABAAEA8//z/+j/6P/c/9z/2v/a/+f/5//8//z/FQAVABcAFwAXABcAIwAjACwALAAtAC0AHAAcAAgACAABAAEA8v/y/+P/4//j/+P/6v/q//L/8v/+//7/BgAGAAQABAAKAAoACQAJAP/////4//j//v/+/wkACQAJAAkAAQABAPz//P/+//7/+P/4//b/9v/5//n//f/9/wEAAQAGAAYABQAFAP3//f8BAAEACwALAAoACgAJAAkADAAMAA8ADwAIAAgA+f/5//n/+f/3//f/9f/1//n/+f/z//P/7v/u/+n/6f/t/+3/7P/s/+z/7P/7//v/BwAHAA0ADQAWABYAIQAhACIAIgAYABgACwALAAEAAQD/////9//3/+r/6v/f/9//0v/S/9L/0v/o/+j/AAAAAAcABwADAAMAAgACAAwADAAZABkAGgAaAAoACgACAAIA//////z//P8CAAIADQANABsAGwAXABcAAgACAPr/+v8EAAQA+//7/+j/6P/o/+j/9v/2//f/9//u/+7/8//z//n/+f8IAAgADQANAPf/9//3//f/BwAHAAEAAQDz//P/9P/0/wIAAgATABMAGAAYABYAFgAVABUADAAMAAcABwAPAA8AGQAZABwAHAAXABcAFAAUAA4ADgAJAAkAAgACAPj/+P/6//r/+//7//n/+f/1//X/8f/x/+7/7v/p/+n/7//v//D/8P/k/+T/2P/Y/9//3//g/+D/4f/h//j/+P8HAAcAFgAWAB0AHQAcABwAJQAlACAAIAATABMACQAJAAEAAQACAAIAAAAAAAMAAwAEAAQA9v/2/+L/4v/X/9f/1//X/97/3v/o/+j/8v/y/wMAAwANAA0ACAAIAP3//f/9//3/CAAIAAIAAgALAAsAJgAmACYAJgAaABoAIQAhACUAJQAXABcACAAIAPv/+//x//H/5P/k/9//3//g/+D/2v/a/9v/2//j/+P/7v/u//X/9f/y//L/+//7/wkACQAQABAADQANAP/////8//z/+v/6//f/9//5//n/BAAEABAAEAAUABQAHwAfADEAMQAuAC4AGAAYAAUABQD5//n/8v/y/+v/6//i/+L/2//b/+j/6P/v/+//7//v//r/+v8AAAAACAAIABcAFwAeAB4AEQARAPv/+//v/+//+f/5/wwADAAKAAoAAQABAAEAAQAEAAQAAgACAPX/9f/v/+//7v/u/+n/6f/v/+//+v/6/wQABAAMAAwAEQARABQAFAAQABAAEwATABAAEAANAA0ADQANAAcABwD5//n/7//v/+z/7P/m/+b/5//n/+T/5P/h/+H/9P/0/wEAAQAGAAYAAAAAAPT/9P/+//7/CAAIAAcABwAJAAkAEAAQABUAFQAfAB8AJgAmACsAKwApACkAGwAbABMAEwAEAAQA8v/y/+7/7v/o/+j/1f/V/8b/xv/J/8n/2P/Y/+//7///////CwALABAAEAAJAAkAAAAAAPj/+P/5//n/9v/2//D/8P/3//f/CgAKAB0AHQAcABwAFgAWABEAEQANAA0ACwALAAAAAAD6//r/9v/2//X/9f/9//3/BgAGAAkACQAKAAoABgAGAP7//v/7//v/+v/6//f/9//0//T/7f/t/+//7//4//j/+f/5//f/9//3//f/9v/2//n/+f8AAAAAAAAAAPv/+/8BAAEACQAJAA4ADgAPAA8ACAAIAA4ADgASABIAEAAQAA8ADwAGAAYACgAKAAsACwD/////8P/w/+r/6v/o/+j/3//f/+T/5P/w//D//P/8/woACgARABEAFQAVABkAGQAbABsAGwAbABIAEgAKAAoACwALAAQABAD4//j/7v/u/+n/6f/s/+z/8//z//L/8v/s/+z/8v/y//7//v/4//j/9P/0//v/+/8JAAkADwAPAAoACgAIAAgABAAEAAMAAwACAAIA+P/4//D/8P/3//f/AQABAAMAAwAGAAYABwAHAAYABgACAAIABQAFAAcABwD8//z/+P/4//z//P8CAAIA/v/+//////8MAAwADgAOAA4ADgAJAAkA//////z//P/+//7/AgACAP7//v/7//v/9//3//T/9P/8//z//f/9//r/+v/7//v/+P/4//7//v8KAAoACAAIAP3//f/4//j/9//3//X/9f/0//T/9v/2//r/+v/6//r/+//7//3//f//////AwADAAEAAQD6//r/9//3//////8DAAMAAQABAP/////4//j/+v/6/wEAAQAJAAkAFQAVABkAGQAXABcAGQAZACMAIwAhACEAFAAUAAUABQD5//n//v/+/wIAAgD6//r/8f/x/+n/6f/m/+b/5P/k/+X/5f/m/+b/6//r//P/8//9//3/AgACAPz//P//////BwAHAAwADAAUABQAGQAZABgAGAASABIACAAIAAUABQD/////+P/4//f/9//y//L/9v/2//L/8v/q/+r/6f/p//L/8v/9//3//f/9//z//P/8//z/AwADAA4ADgANAA0ADgAOAA8ADwAEAAQAAgACAAUABQABAAEA+v/6//P/8//4//j/AgACAAMAAwADAAMACAAIAAgACAAEAAQAAQABAAAAAAD7//v/8//z//L/8v/u/+7/7v/u//r/+v8GAAYACAAIAAgACAAIAAgABwAHAAMAAwD9//3/AQABAAIAAgAAAAAABgAGAAIAAgAAAAAAAAAAAP3//f/8//z/9P/0//P/8//7//v/AwADAAQABAAEAAQADAAMAAwADAAFAAUA/P/8//X/9f/9//3/BwAHAAgACAAPAA8AEAAQAAoACgAGAAYA//////P/8//t/+3/8P/w/+v/6//u/+7/+//7/wIAAgAFAAUABQAFAAUABQADAAMAAQABAAIAAgD+//7/+//7//v/+//7//v//P/8//z//P/5//n//v/+/wMAAwD/////AQABAAcABwAMAAwADgAOAAgACAACAAIAAgACAAUABQAFAAUAAQABAAEAAQD/////+//7//7//v/+//7/9//3//D/8P/x//H/9//3//b/9v/3//f/+//7/wUABQARABEAEAAQAAoACgAEAAQAAgACAAIAAgD/////AAAAAAMAAwAAAAAAAAAAAAIAAgD7//v/9//3//n/+f/6//r////////////7//v//////wAAAAD9//3/+v/6//z//P8CAAIABQAFAAAAAAD9//3/BQAFAAUABQD9//3/+//7//3//f/+//7//P/8//v/+//5//n/+f/5//j/+P/0//T/9v/2//r/+v/9//3//////wkACQATABMAFQAVABkAGQAYABgAFwAXAA8ADwABAAEAAQABAAUABQD+//7/+f/5//v/+//6//r/9P/0//P/8//0//T/8P/w/+n/6f/i/+L/4f/h/+v/6//5//n/AgACAAMAAwAKAAoAEwATABQAFAATABMAFQAVABMAEwAOAA4ADgAOAAwADAAGAAYABQAFAP7//v/3//f/8v/y/+v/6//q/+r/6//r/+//7//4//j/AAAAAAUABQAFAAUAAgACAAIAAgABAAEAAQABAAYABgAHAAcABQAFAAEAAQADAAMABwAHAAcABwACAAIAAQABAP/////4//j/8f/x/+z/7P/q/+r/8//z/wAAAAAFAAUACgAKABEAEQAZABkAGwAbABcAFwAPAA8ABgAGAAMAAwAAAAAA+v/6//L/8v/t/+3/6//r/+7/7v/z//P/+f/5//z//P/7//v/AAAAAAYABgAIAAgABQAFAAQABAAGAAYAAwADAP/////6//r/9//3//v/+//8//z/AAAAAAcABwAIAAgADQANAA8ADwAHAAcA+//7//P/8//y//L/8P/w/+3/7f/w//D/9//3//v/+/8BAAEABwAHAAwADAALAAsACgAKAAsACwAJAAkADAAMAAgACAABAAEAAAAAAPz//P/w//D/6v/q/+v/6//s/+z/8P/w//P/8//4//j//v/+/wMAAwAIAAgACwALAA0ADQAMAAwADAAMAAgACAAFAAUAAAAAAP7//v8BAAEA//////z//P/7//v//v/+//7//v/9//3/AwADAAcABwAHAAcABwAHAAQABAD+//7//v/+/wIAAgD/////+//7//j/+P/2//b/9//3//X/9f/4//j//v/+//////8AAAAAAgACAAMAAwAEAAQAAwADAAMAAwAEAAQAAwADAAAAAAABAAEAAwADAAEAAQD+//7//v/+//7//v/9//3/AAAAAAIAAgADAAMAAwADAAMAAwACAAIA//////3//f/9//3//v/+/wAAAAD+//7//v/+/wAAAAD9//3//P/8//z//P/3//f/+v/6//z//P/+//7//v/+//7//v8FAAUABgAGAAIAAgAAAAAAAwADAAkACQAIAAgAAgACAAMAAwADAAMAAgACAAAAAAD+//7/BQAFAAUABQABAAEA/v/+//v/+//+//7//P/8//7//v8BAAEAAAAAAAAAAAABAAEABgAGAAUABQACAAIAAAAAAP7//v/6//r/9P/0//P/8//0//T/9v/2//r/+v/9//3/AAAAAAQABAAFAAUAAgACAP/////9//3//f/9/////////////////wMAAwAGAAYACAAIAAcABwAEAAQAAgACAAMAAwD+//7/+//7//3//f/4//j/9//3//7//v8CAAIAAQABAP////8BAAEABQAFAAUABQAAAAAA/v/+//7//v/6//r/9//3//j/+P/3//f/9f/1//j/+P//////AgACAAIAAgADAAMABgAGAAYABgAIAAgACgAKAAQABAACAAIAAQABAAAAAAACAAIAAAAAAP3//f/8//z//f/9//z//P/8//z/AAAAAAUABQAHAAcACgAKAAgACAAEAAQAAQABAP3//f/7//v//P/8//r/+v/4//j/9v/2//P/8//2//b//f/9/wAAAAAAAAAAAgACAAQABAAEAAQABQAFAAYABgADAAMAAAAAAP7//v/+//7/AQABAAMAAwAHAAcACgAKAAcABwABAAEA/f/9//3//f/9//3//P/8//v/+//6//r//P/8//z//P/8//z/+//7//f/9//0//T/9v/2//3//f//////AAAAAAQABAAIAAgACQAJAAgACAAJAAkACwALAAkACQADAAMA+//7//n/+f/3//f/8//z//H/8f/y//L/9v/2//n/+f/7//v/AAAAAAUABQAJAAkADQANAAwADAALAAsACgAKAAQABAAAAAAAAwADAAUABQABAAEA/f/9//v/+//6//r/+v/6//j/+P/6//r//P/8//7//v/+//7/AAAAAAIAAgABAAEA/v/+//7//v8AAAAAAQABAAIAAgAAAAAAAQABAAIAAgACAAIAAwADAAIAAgAAAAAA/P/8//3//f///////v/+////////////AAAAAAAAAAD9//3//f/9//3//f/3//f/9P/0//f/9//6//r/+//7//7//v8EAAQABgAGAAQABAADAAMABQAFAAcABwAGAAYABAAEAAIAAgD+//7//////wMAAwADAAMAAQABAAIAAgADAAMAAgACAAIAAgAEAAQAAgACAP7//v/9//3/+P/4//X/9f/2//b/9P/0//X/9f/4//j/+//7//////8EAAQACAAIAAoACgAJAAkACAAIAAUABQABAAEA/v/+//z//P/5//n/9v/2//b/9v/4//j/+//7//3//f/+//7//////wAAAAD/////AAAAAAEAAQACAAIABAAEAAMAAwADAAMABAAEAAMAAwD/////AAAAAP/////8//z//P/8//z//P/+//7/AQABAAQABAAEAAQABAAEAAYABgAHAAcABAAEAAEAAQAAAAAAAAAAAAEAAQD+//7//P/8//3//f//////AQABAP/////9//3//P/8//3//f/9//3//P/8//////8AAAAAAAAAAAEAAQABAAEA/////wAAAAABAAEA//////3//f//////AwADAAMAAwAAAAAAAQABAAMAAwAEAAQAAgACAAAAAAD+//7//f/9//3//f/8//z/+//7//3//f/9//3/+f/5//r/+v/8//z//v/+/wAAAAADAAMABwAHAAYABgAEAAQABAAEAAMAAwADAAMABAAEAAMAAwABAAEA/v/+//r/+v/5//n/+f/5//n/+f/4//j/+//7//////8CAAIAAwADAAQABAADAAMABAAEAAQABAAGAAYACAAIAAUABQABAAEA//////r/+v/5//n/9//3//f/9//6//r//f/9/wAAAAAEAAQABgAGAAYABgADAAMAAwADAAMAAwACAAIA/v/+//z//P/7//v//f/9//7//v/7//v/+v/6//z//P//////AAAAAAAAAAD//////////wIAAgAFAAUABQAFAAIAAgACAAIABAAEAAMAAwD//////f/9//v/+//6//r/+f/5//n/+f/6//r/+//7//7//v8BAAEAAQABAAIAAgABAAEAAQABAAQABAAFAAUABwAHAAcABwAGAAYABwAHAAUABQACAAIAAAAAAP7//v/7//v/+v/6//z//P/8//z/+//7//n/+f/4//j/+f/5//r/+v/6//r/+v/6//z//P/+//7/AAAAAAIAAgAFAAUABQAFAAQABAADAAMABQAFAAYABgAFAAUABAAEAAIAAgD//////f/9//r/+v/4//j/+P/4//j/+P/6//r//v/+/wAAAAADAAMABgAGAAYABgAFAAUABQAFAAQABAACAAIA///////////9//3//f/9//7//v/+//7//f/9//z//P/7//v//f/9//7//v/+//7//////wAAAAACAAIABAAEAAIAAgAAAAAAAAAAAAEAAQADAAMAAQABAPz//P/6//r//P/8//z//P/7//v//P/8//7//v8AAAAAAQABAAEAAQABAAEAAAAAAP////8AAAAA//////////8AAAAAAwADAAUABQAFAAUABAAEAAMAAwABAAEA//////3//f/6//r/+v/6//3//f/+//7//f/9//z//P/8//z//v/+/wEAAQACAAIABAAEAAYABgAFAAUAAwADAAEAAQAAAAAAAQABAAAAAAAAAAAAAAAAAAIAAgADAAMABAAEAAQABAABAAEA/v/+//v/+//6//r/+v/6//f/9//3//f/+f/5//r/+v/8//z//////wAAAAAAAAAAAgACAAQABAAFAAUABQAFAAUABQAFAAUAAwADAAMAAwACAAIA//////////8AAAAA//////3//f/9//3//v/+//3//f/8//z/+//7//z//P/9//3//f/9//////8BAAEAAQABAAEAAQACAAIAAAAAAP/////+//7//v/+//7//v/+//7/AAAAAAMAAwADAAMAAQABAAEAAQABAAEAAQABAAAAAAD9//3/+//7//3//f/9//3/+//7//z//P/9//3//f/9//7//v//////AAAAAAMAAwAEAAQABAAEAAQABAADAAMAAwADAAMAAwACAAIAAQABAP/////+//7//v/+//3//f/8//z//P/8//z//P/9//3//////wAAAAABAAEAAQABAAEAAQABAAEAAAAAAAEAAQABAAEA////////////////AAAAAP/////+//7///////7//v/9//3//f/9//7//v//////AQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAgACAAEAAQAAAAAA/////wAAAAAAAAAA/v/+//v/+//6//r/+//7//7//v/+//7//f/9//7//v8BAAEAAgACAAIAAgACAAIAAgACAAMAAwACAAIAAAAAAAAAAAABAAEAAAAAAP/////+//7//P/8//3//f/9//3//P/8//z//P/+//7/AQABAAIAAgACAAIAAwADAAMAAwACAAIAAgACAAIAAgAAAAAA/v/+//z//P/7//v/+//7//v/+//8//z//f/9//3//f/+//7//////wAAAAABAAEAAgACAAMAAwADAAMAAgACAAIAAgAAAAAAAAAAAAEAAQACAAIAAgACAAIAAgABAAEAAAAAAAAAAAD+//7//f/9//3//f/8//z//P/8//z//P/8//z//f/9//3//f/+//7//////wAAAAABAAEAAgACAAQABAAFAAUABAAEAAIAAgABAAEAAAAAAP////////////////7//v/+//7///////7//v/+//7//v/+//7//v8AAAAAAAAAAAAAAAD//////f/9//3//f//////AAAAAAAAAAAAAAAAAQABAAEAAQACAAIAAgACAAAAAAAAAAAAAAAAAP7//v/9//3//f/9//7//v/+//7//////wAAAAAAAAAAAQABAAIAAgACAAIAAAAAAP7//v////////////7//v/+//7//v/+//////8AAAAA//////////8BAAEAAQABAAIAAgADAAMAAgACAAIAAgAAAAAA///////////+//7//f/9//z//P/7//v/+//7//z//P/8//z//f/9//7//v8AAAAAAQABAAIAAgADAAMABAAEAAUABQAEAAQAAwADAAIAAgAAAAAA//////7//v/8//z//P/8//3//f/+//7//v/+//////8BAAEAAgACAAIAAgABAAEAAAAAAAAAAAD//////v/+//3//f/9//3//v/+////////////////////////////AAAAAAEAAQACAAIAAQABAAAAAAABAAEAAAAAAP////////////////////////////////////8AAAAA//////7//v/+//7//f/9//3//f/+//7///////////8AAAAAAAAAAAAAAAABAAEAAgACAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAAAAAAAAAAA//////3//f/8//z//P/8//3//f/+//7///////////8AAAAAAQABAAIAAgACAAIAAgACAAEAAQD//////v/+//////////////////7//v/9//3//v/+//////8AAAAAAQABAAEAAQAAAAAAAAAAAAAAAAD//////////wAAAAABAAEAAgACAAEAAQABAAEAAQABAAAAAAAAAAAA/v/+//3//f/9//3//v/+//7//v/+//7//v/+//7//v////////////////8AAAAAAQABAAEAAQABAAEAAAAAAAAAAAABAAEAAAAAAP/////+//7/////////////////////////////////////////////////////////////////AAAAAAEAAQABAAEAAQABAAEAAQAAAAAAAQABAAAAAAD///////////////8AAAAAAQABAAAAAAABAAEAAQABAAAAAAD//////v/+//7//v/+//7//f/9//3//f/+//7//v/+////////////AAAAAAEAAQABAAEAAQABAAEAAQAAAAAA//////7//v/9//3//v/+////////////AAAAAAEAAQACAAIAAgACAAIAAgACAAIAAQABAAAAAAD+//7//f/9//3//f/8//z//P/8//7//v//////AQABAAEAAQABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAEAAQD///////////////////////////7//v/+//7//v/+/////////////////wAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAABAAEAAQABAAEAAQAAAAAAAAAAAAAAAAD//////v/+//7//v/////////////////+//7///////////////////////7//v/+//7///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAAAAAP/////+//7//f/9//3//f/9//3//f/9//7//v/+//7//////wAAAAABAAEAAQABAAEAAQABAAEAAgACAAIAAgACAAIAAQABAAAAAAAAAAAAAAAAAAAAAAD////////////////+//7//v/+//7//v/+//7//v/+//7//v/+//7/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////v/+//7//v//////AAAAAAEAAQABAAEAAQABAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAA/////wAAAAAAAAAA/////////////////v/+//7//v///////////wAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////7//v/+//7//f/9//3//f/9//3//v/+////////////AAAAAAAAAAABAAEAAQABAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////7//v/+//7///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAABAAEAAgACAAEAAQABAAEAAAAAAAAAAAD///////////7//v/+//7//v/+//7//v/+//7//////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAABAAEAAQABAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////AAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAQABAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAA////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAA///////////+//7//v/+//7//v/+//7//////////////////////wAAAAABAAEAAQABAAAAAAAAAAAAAAAAAP////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAA////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAP//////////AAAAAP////////////////////8AAAAAAAAAAAAAAAD//////////wAAAAD/////AAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAP/////////////////////+//7///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAA////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////////////////8AAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////AAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAP////8AAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////////////////////////////////////AAAAAP//////////////////////////AAAAAAAAAAD//////////wAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAA/////wAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAP//////////////////////////AAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAA/////wAAAAAAAAAA/////wAAAAD/////////////////////////////////////AAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAA//////////8AAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAD/////AAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAP//////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////8AAAAA////////////////AAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAA/////wAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAD//////////////////////////////////////////wAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAD/////AAAAAP///////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////AAAAAAAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAA//////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAA/////wAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAP///////////////wAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8=";
+let clapSampleBuffer = null, clapSampleTried = false;
+function loadClapSample(){
+  if(clapSampleTried || !AC) return; clapSampleTried = true;
+  try{
+    const bin = atob(CLAP_WAV_B64);
+    const bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    AC.decodeAudioData(bytes.buffer.slice(0), buf=>{ clapSampleBuffer = buf; }, ()=>{});
+  }catch(_){ }
+}
+function ensureCtx(){
+  if(!AC){ AC = new (window.AudioContext||window.webkitAudioContext)(); }
+  if(AC.state==="suspended") AC.resume();
+  loadClapSample();
+  if(!clapBuffer){
+    const len = Math.floor(AC.sampleRate * 0.05);
+    clapBuffer = AC.createBuffer(1, len, AC.sampleRate);
+    const ch = clapBuffer.getChannelData(0);
+    for(let i=0;i<len;i++) ch[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 2.2);
+  }
+  return AC;
+}
+function playClap(){
+  if(!S.clapOn || !AC) return;
+  const useSample = !!clapSampleBuffer;
+  const src = AC.createBufferSource(); src.buffer = useSample ? clapSampleBuffer : clapBuffer;
+  if(!src.buffer) return;
+  const g = AC.createGain(); g.gain.value = (parseFloat($("inClapVol").value)||0)/100 * (useSample ? 1 : 0.9);
+  if(useSample){ src.connect(g); }
+  else { const bp = AC.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=1700; bp.Q.value=0.9; src.connect(bp); bp.connect(g); }
+  g.connect(AC.destination); src.start();
+}
+const PB = { playing:false, raf:0, source:null, startCtx:0, startMusical:0, events:[], evIdx:0, endBeat:0 };
+function contentEndBeat(){
+  let m = 0;
+  for(const n of S.notes){ m = Math.max(m, fFloat(n.beat), n.endBeat? fFloat(n.endBeat):0); }
+  if(S.audio){ const aEnd = audioMusicalSecondsEnd(); if(isFinite(aEnd) && aEnd>0) m = Math.max(m, secondsToBeat(aEnd)); }
+  return m;
+}
+function startPlayback(){
+  stopGlide();
+  ensureCtx();
+  stopSource();
+  PB.startMusical = beatToSeconds(S.playBeat);
+  PB.startCtx = AC.currentTime + 0.06;
+  if(S.audio){
+    const filePos = offsetSeconds() + PB.startMusical;
+    const src = AC.createBufferSource(); src.buffer = S.audio.buffer; src.connect(AC.destination);
+    if(filePos < S.audio.duration){
+      if(filePos >= 0) src.start(PB.startCtx, filePos);
+      else src.start(PB.startCtx - filePos, 0);
+      PB.source = src;
+    }
+  }
+  PB.events = [];
+  for(const n of S.notes){
+    PB.events.push(fFloat(n.beat));
+    if(n.endBeat) PB.events.push(fFloat(n.endBeat));
+  }
+  PB.events.sort((a,b)=>a-b);
+  PB.evIdx = PB.events.findIndex(b=> b > S.playBeat + 1e-9);
+  if(PB.evIdx<0) PB.evIdx = PB.events.length;
+  PB.endBeat = contentEndBeat() + 1.5;
+  PB.playing = true; $("btnPlay").textContent = "⏸";
+  cancelAnimationFrame(PB.raf); PB.raf = requestAnimationFrame(tickPlayback);
+}
+function stopSource(){ if(PB.source){ try{ PB.source.stop(); }catch(_){} PB.source=null; } }
+function tickPlayback(){
+  if(!PB.playing) return;
+  const musical = PB.startMusical + Math.max(0, AC.currentTime - PB.startCtx);
+  const beat = secondsToBeat(musical);
+  S.playBeat = beat;
+  while(PB.evIdx < PB.events.length && PB.events[PB.evIdx] <= beat){ playClap(); PB.evIdx++; }
+  if(S.follow){
+    const px = beatToX(beat), W = canvas.clientWidth;
+    if(px > W - 60 || px < GUTTER) S.scrollBeat = Math.max(0, beat - 1);
+  }
+  $("timeDisp").textContent = fmtTime(musical);
+  $("playPosInfo").textContent = "位置: " + beat.toFixed(2) + " 拍 / " + fmtTime(musical);
+  requestRender();
+  if(beat >= PB.endBeat){ pausePlayback(); S.playBeat = PB.endBeat; updateInfo(); return; }
+  PB.raf = requestAnimationFrame(tickPlayback);
+}
+function pausePlayback(){
+  PB.playing = false; stopSource(); cancelAnimationFrame(PB.raf);
+  $("btnPlay").textContent = "▶"; requestRender();
+}
+function togglePlay(){ if(PB.playing) pausePlayback(); else startPlayback(); }
+function seek(beatFloat){
+  stopGlide();
+  S.playBeat = Math.max(0, beatFloat);
+  if(PB.playing) startPlayback();
+  updateInfo(); requestRender();
+}
+function stepPlayhead(dir, big){
+  const step = big ? 1 : 1/S.lpb;
+  const target = Math.round((S.playBeat + dir*step) / step) * step;
+  seek(Math.round(target*1e9)/1e9);
+}
+const GL = { dir: 0, raf: 0, last: 0 };
+function startGlide(dir){
+  if(PB.playing) return;
+  if(GL.dir === dir) return;
+  GL.dir = dir; GL.last = performance.now();
+  cancelAnimationFrame(GL.raf); GL.raf = requestAnimationFrame(glideFrame);
+}
+function glideFrame(ts){
+  if(!GL.dir) return;
+  const dt = Math.min(0.05, Math.max(0, (ts - GL.last)/1000)); GL.last = ts;
+  const bps = bpmAtBeat(S.playBeat)/60;
+  S.playBeat = Math.max(0, S.playBeat + GL.dir * bps * dt);
+  if(S.follow){
+    const px = beatToX(S.playBeat), W = canvas.clientWidth;
+    if(px > W - 60 || px < GUTTER) S.scrollBeat = Math.max(0, S.playBeat - 1);
+  }
+  $("timeDisp").textContent = fmtTime(beatToSeconds(S.playBeat));
+  updateInfo(); requestRender();
+  GL.raf = requestAnimationFrame(glideFrame);
+}
+function stopGlide(){
+  if(!GL.dir) return;
+  GL.dir = 0; cancelAnimationFrame(GL.raf);
+}
+function parseWavHeader(buf){
+  try{
+    const v = new DataView(buf);
+    const str = (o,n)=>{ let s=""; for(let i=0;i<n;i++) s+=String.fromCharCode(v.getUint8(o+i)); return s; };
+    if(str(0,4)!=="RIFF" || str(8,4)!=="WAVE") return null;
+    let off = 12, rate = null, samples = null;
+    while(off+8 <= buf.byteLength){
+      const id = str(off,4), size = v.getUint32(off+4, true);
+      if(id==="fmt "){ rate = v.getUint32(off+8+4, true); const blockAlign = v.getUint16(off+8+12, true); if(samples===null) samples = { blockAlign }; }
+      if(id==="data"){ const ba = samples && samples.blockAlign? samples.blockAlign : 2; samples = Math.floor(size / ba); }
+      off += 8 + size + (size%2);
+    }
+    return { rate, samples: typeof samples==="number"? samples : null };
+  }catch(_){ return null; }
+}
+function parseMp3Rate(buf){
+  try{
+    const v = new DataView(buf); let off = 0;
+    if(buf.byteLength>10 && v.getUint8(0)===0x49 && v.getUint8(1)===0x44 && v.getUint8(2)===0x33){
+      const size = ((v.getUint8(6)&0x7f)<<21)|((v.getUint8(7)&0x7f)<<14)|((v.getUint8(8)&0x7f)<<7)|(v.getUint8(9)&0x7f);
+      off = 10 + size;
+    }
+    const tables = { 3:[44100,48000,32000], 2:[22050,24000,16000], 0:[11025,12000,8000] };
+    for(let i=off;i<Math.min(buf.byteLength-4, off+65536);i++){
+      if(v.getUint8(i)===0xff && (v.getUint8(i+1)&0xe0)===0xe0){
+        const ver = (v.getUint8(i+1)>>3)&0x3, layer = (v.getUint8(i+1)>>1)&0x3;
+        const srIdx = (v.getUint8(i+2)>>2)&0x3;
+        if(layer!==0 && srIdx!==3 && tables[ver]) return tables[ver][srIdx];
+      }
+    }
+  }catch(_){}
+  return null;
+}
+async function loadAudioFile(file){
+  ensureCtx();
+  const buf = await file.arrayBuffer();
+  let fileRate = null, fileSamples = null;
+  if(/\.wav$/i.test(file.name)){ const w = parseWavHeader(buf); if(w){ fileRate=w.rate; fileSamples=w.samples; } }
+  else if(/\.mp3$/i.test(file.name)){ fileRate = parseMp3Rate(buf); }
+  const audioBuf = await AC.decodeAudioData(buf.slice(0));
+  S.audio = { name:file.name, buffer:audioBuf, duration:audioBuf.duration, fileRate:fileRate||audioBuf.sampleRate, fileSamples };
+  if(fileRate){ S.offsetRate = fileRate; $("inOffsetRate").value = fileRate; }
+  $("audioName").textContent = file.name;
+  toast("音声を読み込みました: " + file.name + "（" + audioBuf.duration.toFixed(2) + "s / 元レート " + S.audio.fileRate + "Hz）");
+  updateInfo(); requestRender();
+}
+
+/* ================= モード / キーボード / UI ================= */
+const MODE_DESC = {
+  place: "レーンをタップしてノーツを置きます。選んだ種類が「ロング」なら続けてタップして連結し、2点目で確定します（Escでキャンセル）。",
+  move: "ノーツをドラッグして移動します。ロングの始点・終点ドラッグで長さも変えられます。置けない場所に落とすと元の位置に戻ります。",
+  delete: "クリックしたノーツを削除します。右クリックでも削除できます。",
+  range: "ドラッグで囲んだ範囲のノーツを選択します。Deleteキーでまとめて削除できます。"
+};
+function setMode(m){
+  S.mode = m;
+  for(const [id,mm] of [["modePlace","place"],["modeMove","move"],["modeDelete","delete"],["modeRange","range"]])
+    $(id).classList.toggle("active", mm===m);
+  $("modeDesc").textContent = MODE_DESC[m];
+}
+function setClap(on){
+  S.clapOn = on; $("btnClap").classList.toggle("active", on);
+}
+document.addEventListener("keyup", e=>{
+  if(e.key==="ArrowLeft" || e.key==="ArrowRight") stopGlide();
+});
+window.addEventListener("blur", ()=> stopGlide());
+document.addEventListener("keydown", e=>{
+  const tag = (e.target && e.target.tagName) || "";
+  if(tag==="INPUT" || tag==="SELECT" || tag==="TEXTAREA"){
+    if(e.key==="Escape") e.target.blur();
+    return;
+  }
+  const ctrl = e.ctrlKey || e.metaKey;
+  if(ctrl && (e.key==="s" || e.key==="S")){ e.preventDefault(); saveJson(); return; }
+  if(ctrl && (e.key==="z" || e.key==="Z") && !e.shiftKey){ e.preventDefault(); doUndo(); refreshSelInfo(); return; }
+  if(ctrl && (e.key==="y" || (e.key==="Z" && e.shiftKey))){ e.preventDefault(); doRedo(); refreshSelInfo(); return; }
+  if(ctrl && (e.key==="a" || e.key==="A")){ e.preventDefault(); S.selected = new Set(S.notes.map(n=>n.id)); refreshSelInfo(); requestRender(); return; }
+  if(e.key===" "){ e.preventDefault(); togglePlay(); return; }
+  if(e.key==="ArrowLeft" || e.key==="ArrowRight"){
+    e.preventDefault();
+    const dir = e.key==="ArrowLeft" ? -1 : 1;
+    if(e.shiftKey){ startGlide(dir); return; }
+    stopGlide(); stepPlayhead(dir, ctrl);
+    return;
+  }
+  if(e.key==="ArrowUp"){ e.preventDefault(); zoom(1.15); return; }
+  if(e.key==="ArrowDown"){ e.preventDefault(); zoom(1/1.15); return; }
+  if(e.key==="Delete" || e.key==="Backspace"){ e.preventDefault(); deleteNotes(new Set(S.selected)); return; }
+  if(e.key==="Escape"){
+    if($("helpModal").classList.contains("open")){ $("helpModal").classList.remove("open"); return; }
+    if(S.pendingLong){ S.pendingLong=null; toast("ロング入力をキャンセルしました"); requestRender(); return; }
+    selectOnly(null); requestRender(); return;
+  }
+  if(ctrl) return;
+  if(/^[1-9]$/.test(e.key)){
+    const idx = parseInt(e.key,10)-1;
+    if(S.types[idx]){ S.selectedType = S.types[idx].type; S.pendingLong=null; renderTypeBar(); updateInfo(); requestRender(); }
+    return;
+  }
+  const lk = e.key.toLowerCase();
+  if(lk==="p") setMode("place");
+  else if(lk==="m") setMode("move");
+  else if(lk==="d") setMode("delete");
+  else if(lk==="r") setMode("range");
+  else if(lk==="c") setClap(!S.clapOn);
+});
+function saveJson(){
+  const data = exportChart();
+  const blob = new Blob([JSON.stringify(data)], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = saveFileName();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  S.fileName = a.download; S.dirty = false;
+  $("fileNameInfo").textContent = S.fileName;
+  const fn = firstNoteBeat();
+  if(fn && !fEq(fn, F(0,1))) toast("保存しました。注意: 最初のノーツが0拍目にないため、Unity側では最初のノーツが時刻0に正規化されます", "warn");
+  else toast("保存しました: " + S.fileName);
+}
+$("btnOpenJson").onclick = ()=> $("fileJson").click();
+$("fileJson").addEventListener("change", async e=>{
+  const f = e.target.files[0]; e.target.value="";
+  if(!f) return;
+  try{
+    const text = (await f.text()).replace(/^\uFEFF/, "");
+    importChart(JSON.parse(text), f.name);
+    toast("譜面を読み込みました: " + f.name + "（ノーツ " + S.notes.length + " 個）");
+  }catch(err){ toast("JSONの読み込みに失敗しました: " + err.message, "err"); }
+});
+$("btnOpenAudio").onclick = ()=> $("fileAudio").click();
+$("fileAudio").addEventListener("change", async e=>{
+  const f = e.target.files[0]; e.target.value="";
+  if(!f) return;
+  try{ await loadAudioFile(f); }catch(err){ toast("音声の読み込みに失敗しました: " + err.message, "err"); }
+});
+$("btnSaveJson").onclick = saveJson;
+$("btnNew").onclick = ()=>{
+  if(S.notes.length && !confirm("新規譜面を作成しますか？未保存の変更は失われます。")) return;
+  pausePlayback();
+  const keepRate = S.offsetRate;
+  const keepDark = S.dark;
+  S = newState(); S.offsetRate = keepRate; S.dark = keepDark;
+  undoStack = []; redoStack = [];
+  $("audioName").textContent = "音声未読み込み";
+  syncMetaInputs(); renderTypeBar(); renderBpmList(); renderSpeedList(); setMode("place"); updateInfo(); refreshSelInfo(); requestRender();
+};
+$("btnPlay").onclick = togglePlay;
+$("btnClap").onclick = ()=> setClap(!S.clapOn);
+$("btnUndo").onclick = ()=>{ doUndo(); refreshSelInfo(); };
+$("btnRedo").onclick = ()=>{ doRedo(); refreshSelInfo(); };
+$("btnResetView").onclick = ()=>{ pausePlayback(); seek(0); S.scrollBeat=0; requestRender(); };
+$("btnHelp").onclick = ()=> $("helpModal").classList.add("open");
+const themeStore = {
+  get(){ try{ return window.localStorage.getItem("mkNotesEditorTheme"); }catch(e){ return null; } },
+  set(v){ try{ window.localStorage.setItem("mkNotesEditorTheme", v); }catch(e){} }
+};
+function applyTheme(){
+  document.body.classList.toggle("dark", !!S.dark);
+  const b = $("btnTheme"); if(b) b.textContent = S.dark ? "☀️" : "🌙";
+  requestRender();
+}
+$("btnTheme").onclick = ()=>{ S.dark = !S.dark; themeStore.set(S.dark ? "dark" : "light"); applyTheme(); };
+$("btnHelp2").onclick = ()=> $("helpModal").classList.add("open");
+$("btnCloseHelp").onclick = ()=> $("helpModal").classList.remove("open");
+$("helpModal").addEventListener("click", e=>{ if(e.target===$("helpModal")) $("helpModal").classList.remove("open"); });
+$("modePlace").onclick = ()=> setMode("place");
+$("modeMove").onclick = ()=> setMode("move");
+$("modeDelete").onclick = ()=> setMode("delete");
+$("modeRange").onclick = ()=> setMode("range");
+$("btnDeleteSel").onclick = ()=> deleteNotes(new Set(S.selected));
+$("btnDeleteSel2").onclick = ()=> deleteNotes(new Set(S.selected));
+$("btnApplySpeed").onclick = applySpeedToSelection;
+$("inNewNoteSpeed").addEventListener("change", e=>{ S.newNoteSpeed = clampSpeed(e.target.value); e.target.value = String(S.newNoteSpeed); });
+$("inLpb").addEventListener("change", e=>{
+  const v = parseInt(e.target.value,10);
+  if(v>=1 && v<=64){ S.lpb = v; } else e.target.value = S.lpb;
+  updateInfo(); requestRender();
+});
+$("btnZoomIn").onclick = ()=> zoom(1.2);
+$("btnZoomOut").onclick = ()=> zoom(1/1.2);
+$("btnBackBeat").onclick = ()=> seek(S.playBeat - 1);
+$("btnFwdBeat").onclick = ()=> seek(S.playBeat + 1);
+$("btnBackGrid").onclick = ()=> seek(S.playBeat - 1/S.lpb);
+$("btnFwdGrid").onclick = ()=> seek(S.playBeat + 1/S.lpb);
+$("btnAddBpm").onclick = ()=>{
+  const beatF = fSnapBeat(Math.max(0,S.playBeat), S.lpb);
+  if(fFloat(beatF) <= 0){ toast("0拍目は初期BPMで指定してください", "warn"); return; }
+  if(S.bpmChanges.some(c=>fEq(c.beat, beatF))){ toast("そのタイミングには既にBPM変更があります", "warn"); return; }
+  pushUndo();
+  S.bpmChanges.push({ beat:beatF, bpm: bpmAtBeat(S.playBeat), orig:null });
+  markDirty(); renderBpmList(); requestRender(); updateInfo();
+  toast("BPM変更を追加しました。下部リストで値を編集してください");
+};
+$("btnDelBpmHere").onclick = ()=>{
+  const here = sortedChanges().filter(c=> fFloat(c.beat) <= S.playBeat + 1e-9);
+  if(!here.length){ toast("この区間にBPM変更はありません", "warn"); return; }
+  pushUndo();
+  const target = here[here.length-1];
+  S.bpmChanges = S.bpmChanges.filter(c=>c!==target);
+  markDirty(); renderBpmList(); requestRender(); updateInfo();
+};
+$("btnAddSpeed").onclick = ()=>{
+  const beatF = fSnapBeat(Math.max(0,S.playBeat), S.lpb);
+  if(S.speedChanges.some(c=>fEq(c.beat, beatF))){ toast("そのタイミングには既に速度変更があります", "warn"); return; }
+  pushUndo();
+  S.speedChanges.push({ beat:beatF, speed: speedAtBeat(S.playBeat), orig:null });
+  markDirty(); renderSpeedList(); requestRender(); updateInfo();
+  toast("速度変更を追加しました。下部リストで倍率を編集してください");
+};
+$("btnDelSpeedHere").onclick = ()=>{
+  const here = sortedSpeedChanges().filter(c=> fFloat(c.beat) <= S.playBeat + 1e-9);
+  if(!here.length){ toast("この区間に速度変更はありません", "warn"); return; }
+  pushUndo();
+  const target = here[here.length-1];
+  S.speedChanges = S.speedChanges.filter(c=>c!==target);
+  markDirty(); renderSpeedList(); requestRender(); updateInfo(); refreshSelInfo();
+};
+/* メタ入力 */
+$("inBpm").addEventListener("change", e=>{
+  const v = parseFloat(e.target.value);
+  if(v>0){ pushUndo(); S.meta.BPM = v; markDirty(); } else e.target.value = S.meta.BPM;
+  updateInfo(); requestRender();
+});
+$("inMaxBlock").addEventListener("change", e=>{
+  const v = parseInt(e.target.value,10);
+  if(!(v>=1)){ e.target.value = S.meta.maxBlock; return; }
+  const usedMax = S.notes.reduce((m,n)=>Math.max(m,n.block), -1);
+  if(v <= usedMax){ toast("使用中のレーン (block " + usedMax + ") があるため、これ未満にはできません", "err"); e.target.value = S.meta.maxBlock; return; }
+  pushUndo(); S.meta.maxBlock = v; markDirty(); resizeCanvas(); updateInfo();
+});
+$("inOffset").addEventListener("change", e=>{
+  const v = parseInt(e.target.value,10);
+  S.meta.offset = isNaN(v)? 0 : v; markDirty(); updateInfo();
+});
+$("inOffsetRate").addEventListener("change", e=>{
+  const v = parseFloat(e.target.value);
+  if(v>0){ S.offsetRate = v; } else e.target.value = S.offsetRate;
+  updateInfo();
+});
+for(const [id,key] of [["inName","name"],["inSongId","songId"],["inCharter","charter"]]){
+  $(id).addEventListener("change", e=>{ S.meta[key] = e.target.value; markDirty(); updateInfo(); });
+}
+$("inDifficulty").addEventListener("change", e=>{ S.meta.difficulty = e.target.value; markDirty(); updateInfo(); });
+$("inLevel").addEventListener("change", e=>{ const v=parseInt(e.target.value,10); S.meta.level = isNaN(v)?0:v; markDirty(); });
+$("inTsNum").addEventListener("change", e=>{ const v=parseInt(e.target.value,10); S.meta.tsNum = (v>=1 && v<=64) ? v : 4; e.target.value = S.meta.tsNum; markDirty(); syncTsInfo(); requestRender(); });
+$("inTsDen").addEventListener("change", e=>{ S.meta.tsDen = parseInt(e.target.value,10) || 4; markDirty(); syncTsInfo(); requestRender(); });
+$("inClapVol").addEventListener("input", ()=>{});
+/* ノーツ種編集 */
+$("typeName").addEventListener("change", e=>{
+  const d = typeDef(S.selectedType); if(!d) return;
+  pushUndo(); d.name = e.target.value || d.name; markDirty(); renderTypeBar();
+});
+$("typeColor").addEventListener("change", e=>{
+  const d = typeDef(S.selectedType); if(!d) return;
+  pushUndo(); d.color = e.target.value; markDirty(); renderTypeBar(); requestRender();
+});
+$("typeShape").addEventListener("change", e=>{
+  const d = typeDef(S.selectedType); if(!d) return;
+  pushUndo(); d.shape = e.target.value; markDirty(); renderTypeBar(); requestRender();
+});
+$("typeLong").addEventListener("change", e=>{
+  const d = typeDef(S.selectedType); if(!d) return;
+  if(d.type===1 || d.type===2){ e.target.checked = d.long; toast("type 1 / 2 は既存形式の固定種です（1=通常, 2=ロング）", "warn"); return; }
+  if(S.notes.some(n=>n.type===d.type)){ e.target.checked = d.long; toast("使用中の種はロング設定を変更できません", "warn"); return; }
+  pushUndo(); d.long = e.target.checked; markDirty(); renderTypeBar();
+});
+$("btnDeleteType").onclick = ()=>{
+  const d = typeDef(S.selectedType); if(!d) return;
+  if(d.type===1 || d.type===2){ toast("type 1 / 2 は削除できません", "warn"); return; }
+  if(S.notes.some(n=>n.type===d.type)){ toast("使用中の種は削除できません", "err"); return; }
+  pushUndo();
+  S.types = S.types.filter(t=>t.type!==d.type);
+  S.selectedType = S.types[0].type; markDirty(); renderTypeBar(); updateInfo(); requestRender();
+};
+/* ================= 初期化 ================= */
+window.addEventListener("resize", resizeCanvas);
+syncMetaInputs();
+renderTypeBar();
+setMode("place");
+resizeCanvas();
+updateInfo();
+refreshSelInfo();
+if(themeStore.get() === "dark"){ S.dark = true; }
+applyTheme();
+</script>
+</body>
+</html>
