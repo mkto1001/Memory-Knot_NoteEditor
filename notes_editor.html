@@ -66,6 +66,7 @@
   <div class="time-disp" id="timeDisp">0:00.000</div>
   <button id="btnClap" class="active" title="クラップ音 ON/OFF (C)">👏 クラップ</button>
   <span class="small" id="audioName">音声未読み込み</span>
+  <button id="btnOpenPlayer" title="編集中の譜面をプレイヤーで開いて挙動を確認">🎮 プレイヤーで確認</button>
   <div class="spacer"></div>
   <button id="btnUndo" title="戻す (Ctrl+Z)">↩</button>
   <button id="btnRedo" title="やり直し (Ctrl+Y)">↪</button>
@@ -1343,6 +1344,14 @@ function applyTheme(){
   requestRender();
 }
 $("btnTheme").onclick = ()=>{ S.dark = !S.dark; themeStore.set(S.dark ? "dark" : "light"); applyTheme(); };
+const HANDOFF_KEY = "mkNoteEditor.handoffChart";
+function playerPageName(){ return location.pathname.endsWith("notes_editor.html") ? "rhythm_player.html" : "player.html"; }
+$("btnOpenPlayer").onclick = ()=>{
+  let ok = false;
+  try{ window.localStorage.setItem(HANDOFF_KEY, JSON.stringify(exportChart())); ok = true; }catch(e){ }
+  if(!ok){ toast("この環境では受け渡し用ストレージが使えませんでした", "err"); return; }
+  location.href = playerPageName();
+};
 $("btnHelp2").onclick = ()=> $("helpModal").classList.add("open");
 $("btnCloseHelp").onclick = ()=> $("helpModal").classList.remove("open");
 $("helpModal").addEventListener("click", e=>{ if(e.target===$("helpModal")) $("helpModal").classList.remove("open"); });
