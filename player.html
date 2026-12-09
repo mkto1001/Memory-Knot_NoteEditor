@@ -472,7 +472,7 @@ function start(){
   startStamp = performance.now();
   audioStarted = false;
   clearTimeout(leadInTimer); leadInTimer = null;
-  if(audio.src && audioName){ audio.pause(); audio.currentTime = 0; armAudioStart(LEAD_IN); }
+  if(audio.src && audioName){ audio.currentTime = 0; audio.play(); audio.pause(); armAudioStart(LEAD_IN); } /* play() はタップの文脈で一度呼んで iOS の自動再生制限を解除しておく */
   $("btnStart").disabled = true; $("btnPause").disabled = false;
   $("btnPause").textContent = "⏸ ポーズ";
 }
@@ -555,11 +555,25 @@ window.addEventListener("keydown", e => {
   if(KEYS[e.code] !== undefined){ e.preventDefault(); pressLane(KEYS[e.code]); }
 });
 window.addEventListener("keyup", e => { if(KEYS[e.code] !== undefined) releaseLane(KEYS[e.code]); });
+const lanePointers = new Map(); /* pointerId → lane（タッチボタンの多点押し管理） */
 document.querySelectorAll("#touch button").forEach(b => {
   const lane = parseInt(b.dataset.lane, 10);
-  b.addEventListener("pointerdown", e => { e.preventDefault(); pressLane(lane); });
-  b.addEventListener("pointerup", () => releaseLane(lane));
-  b.addEventListener("pointerleave", () => releaseLane(lane));
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    /* keyHeld が固着していたら（離しイベントを取りこぼした場合）先に回復する */
+    if(keyHeld[lane] && ![...lanePointers.values()].includes(lane)) releaseLane(lane);
+    lanePointers.set(e.pointerId, lane);
+    pressLane(lane);
+  });
+  const release = e => {
+    if(lanePointers.get(e.pointerId) !== lane) return;
+    lanePointers.delete(e.pointerId);
+    for(const l of lanePointers.values()) if(l === lane) return; /* まだ他の指が押している */
+    releaseLane(lane);
+  };
+  b.addEventListener("pointerup", release);
+  b.addEventListener("pointercancel", release);
+  b.addEventListener("pointerleave", release);
 });
 cv.addEventListener("pointerdown", e => {
   const r = cv.getBoundingClientRect();
@@ -569,6 +583,8 @@ cv.addEventListener("pointerdown", e => {
   else if(x >= LANE_X && x < LANE_X + LANE_W*4) pressLane(Math.floor((x - LANE_X) / LANE_W));
 });
 cv.addEventListener("pointerup", () => { for(let i=0;i<5;i++) releaseLane(i); });
+cv.addEventListener("pointercancel", () => { for(let i=0;i<5;i++) releaseLane(i); });
+window.addEventListener("blur", () => { lanePointers.clear(); for(let i=0;i<5;i++) releaseLane(i); });
 
 const SAMPLE_CHART = {"name":"Recess Clash","songId":"recess_clash","difficulty": "trace","level":2,"charter":"mkto1001","maxBlock":5,"BPM":122,"offset":0,"notes":[{"LPB":2,"num":0,"block":2,"type":1,"notes":[]},{"LPB":2,"num":8,"block":2,"type":1,"notes":[]},{"LPB":2,"num":16,"block":1,"type":1,"notes":[]},{"LPB":2,"num":24,"block":1,"type":1,"notes":[]},{"LPB":2,"num":32,"block":2,"type":1,"notes":[]},{"LPB":2,"num":36,"block":2,"type":1,"notes":[]},{"LPB":2,"num":40,"block":1,"type":1,"notes":[]},{"LPB":2,"num":44,"block":1,"type":1,"notes":[]},{"LPB":2,"num":48,"block":2,"type":1,"notes":[]},{"LPB":2,"num":52,"block":2,"type":1,"notes":[]},{"LPB":2,"num":56,"block":1,"type":1,"notes":[]},{"LPB":2,"num":60,"block":1,"type":1,"notes":[]},{"LPB":2,"num":64,"block":1,"type":2,"notes":[{"LPB":2,"num":72,"block":1,"type":2,"notes":[]}]},{"LPB":2,"num":80,"block":2,"type":2,"notes":[{"LPB":2,"num":88,"block":2,"type":2,"notes":[]}]},{"LPB":2,"num":96,"block":0,"type":1,"notes":[]},{"LPB":2,"num":104,"block":0,"type":1,"notes":[]},{"LPB":2,"num":112,"block":3,"type":1,"notes":[]},{"LPB":2,"num":120,"block":3,"type":1,"notes":[]},{"LPB":2,"num":128,"block":0,"type":1,"notes":[]},{"LPB":2,"num":132,"block":0,"type":1,"notes":[]},{"LPB":2,"num":136,"block":3,"type":1,"notes":[]},{"LPB":2,"num":140,"block":3,"type":1,"notes":[]},{"LPB":2,"num":144,"block":0,"type":1,"notes":[]},{"LPB":2,"num":148,"block":0,"type":1,"notes":[]},{"LPB":2,"num":152,"block":3,"type":1,"notes":[]},{"LPB":2,"num":156,"block":3,"type":1,"notes":[]},{"LPB":2,"num":160,"block":3,"type":1,"notes":[]},{"LPB":2,"num":168,"block":1,"type":1,"notes":[]},{"LPB":2,"num":176,"block":1,"type":2,"notes":[{"LPB":2,"num":184,"block":1,"type":2,"notes":[]}]},{"LPB":2,"num":192,"block":2,"type":1,"notes":[]},{"LPB":2,"num":200,"block":2,"type":2,"notes":[{"LPB":2,"num":208,"block":2,"type":2,"notes":[]}]},{"LPB":2,"num":224,"block":1,"type":1,"notes":[]},{"LPB":2,"num":228,"block":1,"type":1,"notes":[]},{"LPB":2,"num":232,"block":2,"type":1,"notes":[]},{"LPB":2,"num":236,"block":1,"type":1,"notes":[]},{"LPB":2,"num":240,"block":2,"type":1,"notes":[]},{"LPB":2,"num":244,"block":1,"type":1,"notes":[]},{"LPB":2,"num":248,"block":2,"type":1,"notes":[]},{"LPB":2,"num":252,"block":1,"type":1,"notes":[]},{"LPB":2,"num":256,"block":2,"type":1,"notes":[]},{"LPB":2,"num":260,"block":1,"type":1,"notes":[]},{"LPB":2,"num":264,"block":3,"type":1,"notes":[]},{"LPB":2,"num":268,"block":0,"type":1,"notes":[]},{"LPB":2,"num":272,"block":3,"type":1,"notes":[]},{"LPB":2,"num":276,"block":0,"type":1,"notes":[]},{"LPB":2,"num":280,"block":3,"type":1,"notes":[]},{"LPB":2,"num":284,"block":0,"type":1,"notes":[]},{"LPB":2,"num":288,"block":3,"type":1,"notes":[]},{"LPB":2,"num":292,"block":0,"type":1,"notes":[]},{"LPB":2,"num":296,"block":3,"type":1,"notes":[]},{"LPB":2,"num":312,"block":1,"type":2,"notes":[{"LPB":2,"num":316,"block":1,"type":2,"notes":[]}]},{"LPB":2,"num":320,"block":2,"type":2,"notes":[{"LPB":2,"num":324,"block":2,"type":2,"notes":[]}]},{"LPB":2,"num":328,"block":2,"type":2,"notes":[{"LPB":2,"num":332,"block":2,"type":2,"notes":[]}]},{"LPB":2,"num":336,"block":1,"type":2,"notes":[{"LPB":2,"num":340,"block":1,"type":2,"notes":[]}]},{"LPB":2,"num":344,"block":3,"type":2,"notes":[{"LPB":2,"num":348,"block":3,"type":2,"notes":[]}]},{"LPB":2,"num":352,"block":3,"type":2,"notes":[{"LPB":2,"num":356,"block":3,"type":2,"notes":[]}]},{"LPB":2,"num":360,"block":0,"type":2,"notes":[{"LPB":2,"num":368,"block":0,"type":2,"notes":[]}]},{"LPB":2,"num":376,"block":1,"type":1,"notes":[]},{"LPB":2,"num":384,"block":3,"type":1,"notes":[]},{"LPB":2,"num":392,"block":1,"type":1,"notes":[]},{"LPB":2,"num":400,"block":3,"type":1,"notes":[]},{"LPB":2,"num":408,"block":2,"type":1,"notes":[]},{"LPB":2,"num":416,"block":0,"type":1,"notes":[]},{"LPB":2,"num":424,"block":2,"type":1,"notes":[]},{"LPB":2,"num":432,"block":0,"type":1,"notes":[]},{"LPB":4,"num":880,"block":1,"type":2,"notes":[{"LPB":4,"num":903,"block":1,"type":2,"notes":[]}]},{"LPB":4,"num":880,"block":2,"type":2,"notes":[{"LPB":4,"num":911,"block":2,"type":2,"notes":[]}]},{"LPB":2,"num":468,"block":2,"type":1,"notes":[]},{"LPB":2,"num":472,"block":2,"type":1,"notes":[]},{"LPB":2,"num":480,"block":4,"type":1,"notes":[]},{"LPB":2,"num":488,"block":1,"type":1,"notes":[]},{"LPB":2,"num":492,"block":3,"type":1,"notes":[]},{"LPB":2,"num":496,"block":1,"type":1,"notes":[]},{"LPB":2,"num":500,"block":2,"type":1,"notes":[]},{"LPB":2,"num":504,"block":0,"type":1,"notes":[]},{"LPB":2,"num":508,"block":2,"type":1,"notes":[]},{"LPB":2,"num":512,"block":0,"type":1,"notes":[]},{"LPB":2,"num":516,"block":2,"type":1,"notes":[]},{"LPB":2,"num":520,"block":0,"type":1,"notes":[]},{"LPB":2,"num":524,"block":1,"type":1,"notes":[]},{"LPB":2,"num":528,"block":1,"type":1,"notes":[]},{"LPB":2,"num":532,"block":2,"type":1,"notes":[]},{"LPB":2,"num":536,"block":2,"type":1,"notes":[]},{"LPB":2,"num":540,"block":4,"type":1,"notes":[]},{"LPB":2,"num":548,"block":1,"type":2,"notes":[{"LPB":2,"num":552,"block":1,"type":2,"notes":[]}]},{"LPB":2,"num":556,"block":2,"type":2,"notes":[{"LPB":2,"num":560,"block":2,"type":2,"notes":[]}]},{"LPB":2,"num":564,"block":1,"type":2,"notes":[{"LPB":2,"num":568,"block":1,"type":2,"notes":[]}]},{"LPB":2,"num":572,"block":2,"type":2,"notes":[{"LPB":2,"num":580,"block":2,"type":2,"notes":[]}]}]};
 $("btnEditor").addEventListener("click", ()=>{
