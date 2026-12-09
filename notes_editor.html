@@ -1474,6 +1474,22 @@ updateInfo();
 refreshSelInfo();
 if(themeStore.get() === "dark"){ S.dark = true; }
 applyTheme();
+/* プレイヤーからの受け渡し（1回だけ取り込む） */
+(function(){
+  let raw = null;
+  try{
+    raw = window.localStorage.getItem("mkNoteEditor.handoffToEditor");
+    if(raw) window.localStorage.removeItem("mkNoteEditor.handoffToEditor");
+  }catch(e){ }
+  if(!raw) return;
+  try{
+    const data = JSON.parse(raw);
+    if(data && Array.isArray(data.notes)){
+      importChart(data, null);
+      toast("プレイヤーから譜面を受け取りました");
+    }
+  }catch(e){ }
+})();
 </script>
 </body>
 </html>
